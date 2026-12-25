@@ -87,10 +87,27 @@ if grep -q "concepts/old.md" "$out"; then fail "old page counted as dead weight 
 (cd "$sb" && python3 tools/metrics.py --all) > "$out"
 file_has "$out" "| _m | 2 | 1 | 1 |" "--all counts entries outside the default window"
 
-# 3. threshold signal: warning line, exit 0 (owner decision, not a failure)
-WIKI_PAGES_THRESHOLD=2 sh -c "cd '$sb' && python3 tools/metrics.py" > "$out"; rc=$?
-file_has "$out" "⚠ threshold reached — owner decides the search tier-up" "threshold warning fired"
-if [ "$rc" = "0" ]; then ok "threshold never fails the run (exit 0)"; else fail "metrics exited $rc on threshold"; fi
+# 3. a page nobody logs but another page links to is not dead weight
+printf 'See [never](/concepts/never-logged.md).\n' >> "$B/concepts/alpha.md"
+(cd "$sb" && python3 tools/metrics.py) > "$out"
+file_lacks "$out" "never-logged.md" "an inbound link keeps a page out of the dead weight"
+
+# 3b. the search journal: off says how to enable it; on feeds the gaps
+file_has "$out" "journal off" "without a journal, the report says how to enable it"
+J="$TESTS_TMP/journal"; mkdir -p "$J"; NOW="$(date -u +%FT%T)+00:00"
+sed -i 's/^status: stable/status: stable\nstale_after: 2020-01-01/' "$B/concepts/old.md"
+cat > "$J/search.jsonl" <<EOF
+{"ts": "$NOW", "query": "tape backup", "weak": true, "top": null}
+{"ts": "$NOW", "query": "tape backup", "weak": true, "top": null}
+{"ts": "$NOW", "query": "old thing", "weak": false, "top": "bundles/_m/concepts/old.md"}
+{"ts": "2020-01-01T00:00:00+00:00", "query": "last decade", "weak": true, "top": null}
+not json
+EOF
+(cd "$sb" && WIKI_STATE_DIR="$J" python3 tools/metrics.py) > "$out"
+file_has "$out" "3 search(es), 2 without an answer" "searches of the window are counted"
+file_has "$out" 'gap: "tape backup" (2x)' "unanswered topics are listed with their count"
+file_has "$out" "expired and consulted: bundles/_m/concepts/old.md" "expired pages that are really read come first"
+file_lacks "$out" "last decade" "searches outside the window are left out"
 
 # 4. contested + routing_review listing with aging
 python3 - "$B/concepts/alpha.md" <<'EOF'

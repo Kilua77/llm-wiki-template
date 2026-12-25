@@ -19,6 +19,13 @@ PASSED=0
 # Point the denylist at a path that does not exist: cases that need a real one
 # export their own before calling run_lint.
 export WIKI_DENYLIST="$TESTS_TMP/no-denylist-by-default"
+# Same for the search journal, the commit lock and the session worktrees: nothing
+# outside the test area.
+export WIKI_STATE_DIR="$TESTS_TMP/no-journal-by-default"
+export WIKI_SESSIONS="$TESTS_TMP/sessions" WIKI_LOCK="$TESTS_TMP/lock"
+export GIT_AUTHOR_NAME="Template Tests" GIT_AUTHOR_EMAIL="tests@invalid"
+export GIT_COMMITTER_NAME="Template Tests" GIT_COMMITTER_EMAIL="tests@invalid"
+unset WIKI_AGENT WIKI_SEARCH_LOG
 
 cleanup_all() { rm -rf "$TESTS_TMP"; }
 trap cleanup_all EXIT
@@ -58,6 +65,18 @@ run_lint() {
   (cd "$sb" && python3 tools/lint.py "$@") >"$LINT_OUT" 2>&1
   LINT_RC=$?
   return 0
+}
+
+# page <sb> <bundle>/<dir>/<slug> <title> <description> <body> [extra frontmatter]
+# A lint-clean knowledge page; every argument is taken literally.
+page() {
+  local type=Concept
+  case "$2" in */references/*) type=Reference ;; esac
+  mkdir -p "$(dirname "$1/bundles/$2")"
+  [ -f "$1/bundles/${2%%/*}/log.md" ] || printf '# Log\n' > "$1/bundles/${2%%/*}/log.md"
+  printf -- '---\ntype: %s\ntitle: "%s"\ndescription: "%s"\ntags: [test]\nstatus: draft\ngenerated: { by: test/test, at: 2026-10-13T00:00:00Z }\n%ssources:\n  - { id: src, resource: "https://example.org/%s", title: Source }\n---\n\n%s\n' \
+    "$type" "$3" "$4" "${6:+$6
+}" "$2" "$5" > "$1/bundles/$2.md"
 }
 
 regen() { (cd "$1" && python3 tools/gen-index.py >/dev/null); }

@@ -10,15 +10,18 @@ Usage:
   python3 tools/gen-index.py --check    # exit 1 if any index is stale
 """
 import sys
+from functools import lru_cache
 from pathlib import Path
 
 import yaml
 
 REPO = Path(__file__).resolve().parent.parent
 BUNDLES = REPO / "bundles"
+YAML_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
 RESERVED = {"index.md", "log.md"}
 
 
+@lru_cache(maxsize=None)
 def frontmatter(path: Path) -> dict:
     text = path.read_text(encoding="utf-8")
     if not text.startswith("---\n"):
@@ -27,7 +30,7 @@ def frontmatter(path: Path) -> dict:
     if end == -1:
         return {}
     try:
-        data = yaml.safe_load(text[4:end])
+        data = yaml.load(text[4:end], Loader=YAML_LOADER)
     except yaml.YAMLError:
         return {}
     return data if isinstance(data, dict) else {}

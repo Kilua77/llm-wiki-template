@@ -1,0 +1,6 @@
+{
+ "note": "Reference questions for tests/measure-search.py. Fill it with real questions, taken from the search journal as it grows. `covered`: a question and the slugs of the pages that answer it. `absent`: topics the wiki does not hold. `linked`: a question and the slug of a page of ANOTHER bundle that must show in the results or under them.",
+ "covered": [],
+ "absent": [],
+ "linked": []
+}

@@ -3,37 +3,41 @@
 
 Prints a ready-to-paste markdown block on stdout — the automatable part of
 the weekly lint's closing metrics. Everything is computed from the bundles'
-log.md files and page frontmatters with the standard library only: no
-network, no PyYAML required, no writes. The exit code is always 0: a
-threshold reached is a signal for the owner (CHARTE §11), never a failure.
+log.md files, the page frontmatters and, when it is enabled, the private search
+journal (tools/search.py), with the standard library only: no network, no PyYAML
+required, no writes. The exit code is always 0: a signal is never a failure.
 
 Usage:
   python3 tools/metrics.py [--since YYYY-MM-DD] [--weeks N] [--all]
 
 Signals:
   - actions per bundle in the window (by log action, vocabulary of CHARTE §9)
-  - the window's Query-miss entries (the corpus gaps)
-  - pages per bundle against PAGES_PER_BUNDLE_THRESHOLD (env-overridable)
-  - dead weight: pages never cited in any log entry
+  - searches of the window: how many, the ones the wiki could not answer, and
+    the expired pages that were really looked up (re-verify those first)
+  - the window's Query-miss entries (gaps someone chose to write down)
+  - pages per bundle
+  - dead weight: pages that no log entry names and no other page links to
   - contested pages, aged by their first log mention, escalated past
     CONTESTED_ESCALATE_DAYS
   - routing_review pages with ages and candidate clusters
 """
-import os
+import json
 import re
 import sys
 from datetime import date, timedelta
 from pathlib import Path
 
+import search
+
 REPO = Path(__file__).resolve().parent.parent
 BUNDLES = REPO / "bundles"
 
-PAGES_PER_BUNDLE_THRESHOLD = int(os.environ.get("WIKI_PAGES_THRESHOLD", "100"))
 CONTESTED_ESCALATE_DAYS = 60
 
 SECTION_DATE_RE = re.compile(r"^## (\d{4}-\d{2}-\d{2})\s*$", re.M)
 ENTRY_RE = re.compile(r"^\* \*\*([A-Za-z-]+)\*\*")
 LINK_RE = re.compile(r"\]\(([^)]+)\)")
+MAX_LISTED = 15          # searches and expired pages named in the report
 
 
 def parse_args(argv):
@@ -97,6 +101,56 @@ def first_mention(bundle: Path, basename: str):
     return min(dates) if dates else None
 
 
+def linked_pages() -> set:
+    """Repository paths of the pages at least one other page links to."""
+    return {target for path, text in search.load_tree(REPO)
+            for target in search.link_targets(path, search.split_page(text)[1]) if target != path}
+
+
+def searches(since: date):
+    """Journal lines of the window; None when the journal is not enabled."""
+    state = search.state_dir()
+    if not state.is_dir():
+        return None
+    try:
+        lines = (state / "search.jsonl").read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return []
+    out = []
+    for line in lines:
+        try:
+            record = json.loads(line)
+            if record["ts"][:10] >= since.isoformat():
+                out.append(record)
+        except (ValueError, KeyError, TypeError):
+            continue
+    return out
+
+
+def print_searches(since: date, today: date) -> None:
+    print("### Searches")
+    found = searches(since)
+    if found is None:
+        print(f"*(journal off; to enable it: mkdir -p {search.state_dir()})*\n")
+        return
+    weak: dict = {}
+    top: dict = {}
+    for r in found:
+        if r.get("weak"):
+            weak[r.get("query", "")] = weak.get(r.get("query", ""), 0) + 1
+        elif r.get("top"):
+            top[r["top"]] = top.get(r["top"], 0) + 1
+    print(f"- {len(found)} search(es), {sum(weak.values())} without an answer in the wiki")
+    for q, n in sorted(weak.items(), key=lambda t: (-t[1], t[0]))[:MAX_LISTED]:
+        print(f'- gap: "{q}" ({n}x)')
+    expired = []
+    for page, n in sorted(top.items(), key=lambda t: (-t[1], t[0])):
+        m = re.search(r"^stale_after:\s*(\d{4}-\d{2}-\d{2})", frontmatter_of(REPO / page), re.M)
+        if m and m.group(1) < today.isoformat():
+            expired.append(f"- expired and consulted: {page} (since {m.group(1)}, {n}x)")
+    print("\n".join(expired[:MAX_LISTED] + [""]))
+
+
 def main() -> int:
     since = parse_args(sys.argv[1:])
     today = date.today()
@@ -107,6 +161,7 @@ def main() -> int:
     pages_per_bundle = []
     contested = []
     routing = []
+    inbound = linked_pages()
 
     for bundle in iter_bundles():
         name = bundle.name
@@ -129,8 +184,8 @@ def main() -> int:
         pages = [f for f in bundle.rglob("*.md")
                  if f.name not in ("index.md", "log.md")]
         pages_per_bundle.append((name, len(pages)))
-        deadweight += [str(f.relative_to(REPO)) for f in pages
-                       if f.name not in cited]
+        deadweight += [p for p in (f.relative_to(REPO).as_posix() for f in pages)
+                       if Path(p).name not in cited and p not in inbound and "/raw/" not in p]
 
         for f in pages:
             fm = frontmatter_of(f)
@@ -160,18 +215,18 @@ def main() -> int:
         print("*(no action logged in the window)*")
     print()
 
-    print("### Query-miss (the gaps)")
-    print("\n".join(misses) if misses else "*(none — no failed search this window)*")
+    print_searches(since, today)
+
+    print("### Query-miss (gaps written down)")
+    print("\n".join(misses) if misses else "*(none)*")
     print()
 
-    print(f"### Pages per bundle (threshold: {PAGES_PER_BUNDLE_THRESHOLD})")
+    print("### Pages per bundle")
     for name, n in sorted(pages_per_bundle, key=lambda t: -t[1]):
-        flag = " ⚠ threshold reached — owner decides the search tier-up (CHARTE §11)" \
-               if n >= PAGES_PER_BUNDLE_THRESHOLD else ""
-        print(f"- {name}: {n}{flag}")
+        print(f"- {name}: {n}")
     print()
 
-    print("### Dead weight (never cited in any log entry)")
+    print("### Dead weight (named in no log entry, linked from no page)")
     print("\n".join(f"- {p}" for p in sorted(deadweight))
           if deadweight else "*(none)*")
     print()

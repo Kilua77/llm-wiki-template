@@ -14,10 +14,11 @@ Checks, in order:
      denylist at ~/.config/wiki-lint/denylist.txt, or $WIKI_DENYLIST,
      unless --ci)
   6. index freshness (delegates to gen-index --check)
-  7. orphan pages (warning only)
+  7. one digest per source across all bundles (CHARTE §7.1)
   8. document re-ingestion — two raws of one bundle never share a
      source_file.sha256 (CHARTE §13.2)
-  9. `contested` pages listed (CHARTE §8.F rotation pickup)
+  9. orphan pages, citations without a note (warnings only)
+ 10. `contested` pages listed (CHARTE §8.F rotation pickup)
 
 Exit code: 1 if any error, 0 otherwise (warnings never fail the run).
 
@@ -26,20 +27,27 @@ variable (useful to run several wikis on one machine, or to point tests at a
 scratch file). The denylist itself always stays OUT of the repository.
 """
 import os
+import pwd
 import re
 import subprocess
 import sys
 from datetime import date, datetime
+from functools import lru_cache
 from pathlib import Path
 
 import yaml
+
+YAML_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)  # C parser: ~7x faster
 
 REPO = Path(__file__).resolve().parent.parent
 BUNDLES = REPO / "bundles"
 PROPOSALS = REPO / "proposals"
 CHARTE = REPO / "CHARTE.md"
-DENYLIST = Path(os.environ.get("WIKI_DENYLIST",
-                               Path.home() / ".config" / "wiki-lint" / "denylist.txt"))
+# The account's real home, not $HOME: agent runtimes may give each profile its own
+# $HOME, where the denylist is not found and the private scan silently stops.
+OWNER_HOME = Path(pwd.getpwuid(os.getuid()).pw_dir)
+DENYLIST = Path(os.environ.get("WIKI_DENYLIST")
+                or OWNER_HOME / ".config" / "wiki-lint" / "denylist.txt")
 RESERVED = {"index.md", "log.md"}
 STATUSES = {"draft", "stable", "deprecated"}
 REQUIRED = ["type", "title", "description", "tags", "status", "generated", "sources"]
@@ -73,7 +81,9 @@ def is_plain_date(v) -> bool:
     return isinstance(v, date) and not isinstance(v, datetime)
 
 
+@lru_cache(maxsize=None)
 def split_frontmatter(path: Path):
+    """(frontmatter or None, body) — each file is read and parsed once per run."""
     text = path.read_text(encoding="utf-8")
     if not text.startswith("---\n"):
         return None, text
@@ -81,7 +91,7 @@ def split_frontmatter(path: Path):
     if end == -1:
         return None, text
     try:
-        fm = yaml.safe_load(text[4:end])
+        fm = yaml.load(text[4:end], Loader=YAML_LOADER)
     except yaml.YAMLError as e:
         err(f"{rel(path)}: unparsable YAML frontmatter ({e})")
         return None, text
@@ -309,9 +319,52 @@ def check_links(path: Path, bundle_root: Path, body: str):
         clean = target.split("#")[0]
         if not clean.endswith(".md"):
             continue
+        if clean.startswith("/../"):
+            err(f"{rel(path)}: link to another bundle must be relative, "
+                f"../../<bundle>/<dir>/<page>.md (CHARTE §4) -> {target}")
+            continue
         resolved = (bundle_root / clean.lstrip("/")) if clean.startswith("/") else (path.parent / clean)
         if not resolved.resolve().exists():
             err(f"{rel(path)}: broken link -> {target}")
+
+
+def source_key(url: str) -> str:
+    """The same source under its usual spellings (scheme, www, slash, YouTube forms)."""
+    m = re.match(r"https?://(?:www\.|m\.)?(?:youtu\.be/|youtube\.com/(?:watch\?v=|shorts/))([\w-]{11})", url)
+    if m:
+        return f"youtube:{m.group(1)}"
+    return re.sub(r"^https?://(?:www\.)?", "", url).rstrip("/")
+
+
+def check_shared_sources(docs: dict) -> None:
+    """CHARTE §7.1: a source has one digest, in one bundle; the others link to it."""
+    digests: dict[str, dict[str, Path]] = {}
+    for path, (fm, _body) in sorted(docs.items(), key=lambda t: str(t[0])):
+        src = fm.get("sources")
+        if path.parent.name != "references" or not isinstance(src, list) or not src or not isinstance(src[0], dict):
+            continue
+        url = str(src[0].get("resource") or "")
+        if url.startswith("http") and fm.get("status") != "deprecated":
+            digests.setdefault(source_key(url), {}).setdefault(path.parent.parent.name, path)
+    for pages in digests.values():
+        if len(pages) > 1:
+            first, *others = pages.values()
+            for other in others:
+                err(f"{rel(other)}: this source already has a digest in another bundle, "
+                    f"link to it instead (CHARTE §7.1) -> {rel(first)}")
+
+
+CODE_RE = re.compile(r"```.*?```|`[^`\n]*`", re.S)
+
+
+def check_footnotes(docs: dict) -> None:
+    """A citation whose note is never defined renders as literal text (warning only)."""
+    for path, (_fm, body) in sorted(docs.items(), key=lambda t: str(t[0])):
+        prose = CODE_RE.sub("", body)
+        defined = set(re.findall(r"^\[\^([^\]\s]+)\]:", prose, re.M))
+        missing = sorted(set(re.findall(r"\[\^([^\]\s]+)\](?!:)", prose)) - defined)
+        if missing:
+            warn(f"{rel(path)}: citation(s) without a note at the end of the page: {', '.join(missing)}")
 
 
 GENERIC_PATTERNS = [
@@ -320,6 +373,7 @@ GENERIC_PATTERNS = [
     (re.compile(r"\b(?:AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{36}|github_pat_\w{20,}|sk-[A-Za-z0-9]{20,}|xox[baprs]-[A-Za-z0-9-]{10,})\b"), "API token"),
     (re.compile(r"(?i)\bbearer\s+[a-z0-9_\-.=]{25,}"), "bearer token"),
     (re.compile(r"https?://(?:app\.notion\.com|www\.notion\.so|notion\.so|[\w-]+\.notion\.site)/\S+"), "private Notion URL"),
+    (re.compile(r"https?://(?:drive|docs)\.google\.com/\S+"), "private Google Drive URL"),
 ]
 IPV4 = re.compile(r"\b(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\b")
 
@@ -363,6 +417,11 @@ def check_publishability():
             except UnicodeDecodeError:
                 err(f"{rel(f)}: binary file in a bundle (CHARTE §4: markdown only)")
                 continue
+            # Whole-file pass first: line numbers are only worth computing on a hit.
+            low_text = text.lower()
+            if not (any(pat.search(text) for pat, _ in GENERIC_PATTERNS)
+                    or IPV4.search(text) or any(term in low_text for term in deny)):
+                continue
             for n, line in enumerate(text.splitlines(), 1):
                 for pat, label in GENERIC_PATTERNS:
                     if pat.search(line):
@@ -386,21 +445,23 @@ def check_indexes():
             err(line)
 
 
+MD_NAME_RE = re.compile(r"[\w.-]+\.md\b")
+
+
 def check_orphans():
     if not BUNDLES.is_dir():
         return
     for bundle in (p for p in BUNDLES.iterdir() if p.is_dir()):
-        docs, bodies = [], []
+        docs, linked_from = [], {}
         for f in bundle.rglob("*.md"):
             if f.name in RESERVED or f.parent.name == "raw":
                 continue
-            _, body = split_frontmatter(f)
-            bodies.append((f, body))
+            for name in set(MD_NAME_RE.findall(split_frontmatter(f)[1])):
+                linked_from.setdefault(name, set()).add(f)
             if f.parent.name in {"concepts", "entities", "syntheses"}:
                 docs.append(f)
         for doc in docs:
-            needle = doc.name
-            if not any(needle in body for f, body in bodies if f != doc):
+            if not linked_from.get(doc.name, set()) - {doc}:
                 warn(f"{rel(doc)}: orphan (no inbound links) — link it or flag it")
 
 
@@ -541,6 +602,7 @@ def report_synthesis_coverage(docs: dict) -> None:
 
 FRESHNESS_LAG_DAYS = 90  # page trailing its freshest source by more than this is stale
 LONG_PAGE_LINES = 200    # page longer than this is a split candidate
+LONG_REFERENCE_BYTES = 64 * 1024  # source digests are read by section: size is the limit
 
 
 def report_freshness(docs: dict) -> None:
@@ -550,7 +612,8 @@ def report_freshness(docs: dict) -> None:
     2. freshness lag — `generated.at` more than FRESHNESS_LAG_DAYS behind the
        freshest `last_modified` of its own sources, computed from frontmatter
        alone, no network;
-    3. pages longer than LONG_PAGE_LINES — split candidates.
+    3. pages longer than LONG_PAGE_LINES, source digests over
+       LONG_REFERENCE_BYTES — split candidates.
     """
     today = date.today()
     for path, (fm, body) in sorted(docs.items(), key=lambda t: str(t[0])):
@@ -577,17 +640,20 @@ def report_freshness(docs: dict) -> None:
                     f"{max(src_dates).date()} (CHARTE §8.F)"
                 )
         n = len(body.splitlines())
-        if n > LONG_PAGE_LINES:
+        if path.parent.name == "references":
+            if len(body.encode()) > LONG_REFERENCE_BYTES:
+                warn(f"{rel(path)}: {len(body.encode()) // 1024} KiB — split by chapter range (CHARTE §6.2)")
+        elif n > LONG_PAGE_LINES:
             warn(f"{rel(path)}: {n} lines — split candidate (CHARTE §8.F)")
 
 
 def report_routing_review() -> None:
-    """List pages parked in a best-fit bundle (CHARTE §7.3) so they get rejudged."""
+    """List pages parked in a best-fit bundle (CHARTE §7, step 3) so they get rejudged."""
     if not ROUTING_REVIEW:
         return
     today = date.today()
     by_candidate: dict[str, list[str]] = {}
-    notices.append(f"{len(ROUTING_REVIEW)} page(s) awaiting routing review (CHARTE §7.3):")
+    notices.append(f"{len(ROUTING_REVIEW)} page(s) awaiting routing review (CHARTE §7, step 3):")
     for path, rr in sorted(ROUTING_REVIEW, key=lambda t: str(t[0])):
         cand = str(rr.get("candidate") or "").strip()
         age = (today - rr["since"]).days
@@ -621,6 +687,8 @@ def main() -> int:
                     if f.name not in RESERVED and isinstance(fm, dict):
                         docs[f.resolve()] = (fm, body)
     check_syntheses(docs)
+    check_footnotes(docs)
+    check_shared_sources(docs)
     report_synthesis_coverage(docs)
     if PROPOSALS.is_dir():
         for f in sorted(PROPOSALS.glob("*.md")):
