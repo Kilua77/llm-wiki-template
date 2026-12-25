@@ -39,8 +39,8 @@ git clone <this-template> my-wiki && cd my-wiki
 tools/init.sh                 # or: tools/init.sh --keep-example
 ```
 
-`init.sh` removes the demonstrative bundle and its inventory row (unless
-`--keep-example`), regenerates indexes, runs the lint with rollback on
+`init.sh` moves the demonstrative bundle to `tests/fixtures/`, where the test suite
+uses it, and removes its inventory row (unless `--keep-example`), regenerates indexes, runs the lint with rollback on
 failure, wires `core.hooksPath=.githooks` (git never copies hooks on clone),
 detaches `origin` when it is the public template, deletes the template marker and makes the initial commit.
 

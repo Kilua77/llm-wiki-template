@@ -9,6 +9,8 @@ git_sandbox "$sb"
 if [ $? -eq 0 ]; then ok "init.sh --yes succeeds"; else fail "init.sh --yes failed"; sed 's/^/      /' "$TESTS_TMP/init.out"; fi
 [ -d "$sb/bundles/example" ] && fail "example bundle still present" || ok "example bundle removed"
 file_lacks "$sb/CHARTE.md" "| \`example\`" "example inventory row removed"
+[ -f "$sb/tests/fixtures/example/log.md" ] && ok "…and kept as a test fixture" || fail "no fixture: the suite cannot run on the new wiki"
+(cd "$sb" && bash tests/run-tests.sh 04-links >/dev/null 2>&1) && ok "the suite runs on an initialized wiki" || fail "the suite is red right after init.sh"
 [ -f "$sb/.wiki-template" ] && fail "marker still present" || ok "template marker removed"
 hp=$(git -C "$sb" config core.hooksPath)
 if [ "$hp" = ".githooks" ]; then ok "core.hooksPath wired to .githooks"; else fail "core.hooksPath is '$hp'"; fi

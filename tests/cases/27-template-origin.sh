@@ -11,7 +11,6 @@ clone() {  # a clone of the "published" template, origin included
   git -C "$sb" remote add origin "$tpl"
 }
 published() { git -C "$tpl" rev-parse main; }
-[ -d "$TEMPLATE_ROOT/bundles/example" ] || { echo "  SKIP: initialized wiki, the template cases do not apply"; exit_case; }
 
 clone; before=$(published)
 out="$TESTS_TMP/commit.out"; echo "x" >> "$sb/bundles/example/concepts/llm-wiki-pattern.md"

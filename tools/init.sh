@@ -5,7 +5,7 @@
 #   1. preflight — git, python3 + PyYAML, flock, bash >= 4, clean tree, marker present
 #   2. asks for confirmation (unless --yes)
 #   3. removes the demonstrative `example` bundle and its inventory row
-#      (kept with --keep-example)
+#      (kept with --keep-example); it stays in tests/fixtures/, for the test suite
 #   4. regenerates indexes and runs the lint — must exit clean, else rollback
 #   5. wires the git hooks (git never copies hooks on clone — the classic miss),
 #      and detaches `origin` when it points to the template, so that your wiki is
@@ -102,12 +102,14 @@ fi
 
 rollback() {
   git checkout -- CHARTE.md bundles 2>/dev/null || true
+  rm -rf tests/fixtures
   echo "init.sh: rolled back — the template is unchanged." >&2
 }
 
 # --- 3. remove the example bundle and its inventory row -----------------------
 if [ "$KEEP_EXAMPLE" != 1 ]; then
-  rm -rf bundles/example
+  rm -rf tests/fixtures/example && mkdir -p tests/fixtures
+  mv bundles/example tests/fixtures/example
   python3 - <<'PY'
 from pathlib import Path
 p = Path("CHARTE.md")

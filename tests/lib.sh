@@ -2,7 +2,10 @@
 #
 # Hermetic by construction:
 #   - every case runs against a throwaway sandbox COPY OF THE WORKING TREE
-#     (uncommitted changes included — that is precisely what is being tested);
+#     (uncommitted changes included — that is precisely what is being tested),
+#     except for the content: bundles/ always holds the demonstration bundle and
+#     nothing else, so the suite gives the same verdict on the template and on
+#     the wiki you made from it;
 #   - no network, no remote, nothing written to $HOME: WIKI_DENYLIST is always
 #     redirected to a scratch path inside the test area, so a real denylist on
 #     the host machine cannot leak into the results;
@@ -33,14 +36,31 @@ trap cleanup_all EXIT
 fail() { echo "  FAIL: $*"; FAILED=1; }
 ok()   { echo "  ok: $*"; PASSED=$((PASSED + 1)); }
 
-# new_sandbox — fresh copy of the working tree, no .git. Always called as
+# The demonstration bundle; tools/init.sh moves it out of the wiki, to fixtures/.
+DEMO="$TEMPLATE_ROOT/bundles/example"
+[ -d "$DEMO" ] || DEMO="$TEMPLATE_ROOT/tests/fixtures/example"
+
+# new_sandbox — the working tree as the template ships it: its tools, charter and
+# docs, the demonstration bundle, the marker. No .git. Always called as
 # `sb=$(new_sandbox)`, i.e. inside a command substitution: the counter would
 # not survive that, so uniqueness comes from mktemp instead.
 new_sandbox() {
-  local sb
+  local sb entry
   sb="$(mktemp -d "$TESTS_TMP/sb.XXXXXX")"
-  cp -a "$TEMPLATE_ROOT/." "$sb/"
-  rm -rf "$sb/.git"
+  for entry in "$TEMPLATE_ROOT"/* "$TEMPLATE_ROOT"/.[!.]*; do
+    case "${entry##*/}" in .git|bundles) ;; *) cp -a "$entry" "$sb/" ;; esac
+  done
+  rm -rf "$sb/tests/fixtures"; rm -f "$sb"/proposals/*.md
+  mkdir "$sb/bundles"; cp -a "$DEMO" "$sb/bundles/example"
+  : > "$sb/bundles/.gitkeep"; : > "$sb/.wiki-template"
+  python3 - "$sb/CHARTE.md" <<'EOF'
+import re, sys
+p = sys.argv[1]
+row = "| `example` | The demonstration bundle | Any real knowledge | Demonstrative |\n"
+text = open(p, encoding="utf-8").read()
+text = re.sub(r"(<!-- inventory:start -->\n\|.*\n\|[-|]+\n)(?:\|.*\n)*", lambda m: m.group(1) + row, text)
+open(p, "w", encoding="utf-8").write(text)
+EOF
   echo "$sb"
 }
 

@@ -184,8 +184,8 @@ Every threshold, with where it lives:
   `metrics.py`, `ingest-doc.sh`, the test suite and the documentation set.
 - **Moving a wiki from 2.0 to 2.1**, in this order: (1) check `git remote -v`: `origin`
   must not be the template; (2) copy `tools/`, `tests/`, `.githooks/`, `.gitattributes`
-  and `.gitignore`; (3) port the charter section by section, with `schemas/` and
-  `templates/`; (4) run the lint: it now refuses `/../<bundle>/` links, two digests of
+  and `.gitignore`, and the template's `bundles/example` to `tests/fixtures/example`;
+  (3) port the charter section by section, with `schemas/` and `templates/`; (4) run the lint: it now refuses `/../<bundle>/` links, two digests of
   one source in two bundles, and Google Drive URLs; (5) run `tools/triage.py` without
   `--apply` and read what it would promote; (6) drop `WIKI_PAGES_THRESHOLD`, which no
   longer exists.
