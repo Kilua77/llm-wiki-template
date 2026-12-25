@@ -1,0 +1,4 @@
+# Repository this template is published from, as <owner>/<name>. tools/init.sh,
+# tools/commit.sh and the pre-push hook refuse to send a wiki there.
+# Publishing your own derived template? Put its name here.
+Kilua77/llm-wiki-template

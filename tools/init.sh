@@ -7,7 +7,9 @@
 #   3. removes the demonstrative `example` bundle and its inventory row
 #      (kept with --keep-example)
 #   4. regenerates indexes and runs the lint — must exit clean, else rollback
-#   5. wires the git hooks (git never copies hooks on clone — the classic miss)
+#   5. wires the git hooks (git never copies hooks on clone — the classic miss),
+#      and detaches `origin` when it points to the template, so that your wiki is
+#      never pushed there (kept as the fetch-only remote `template`)
 #   6. removes the template marker and makes the initial commit
 #   7. optionally creates the private GitHub repository (--github owner/name)
 #
@@ -69,6 +71,13 @@ cd "$HERE"
 [ -z "$(git status --porcelain)" ] || {
   echo "init.sh: working tree not clean — commit or stash first" >&2; exit 1
 }
+. tools/lib/template-origin.sh
+ORIGIN="$(git remote get-url origin 2>/dev/null || true)"
+DETACH=0
+if [ -n "$ORIGIN" ] && is_template_remote "$ORIGIN"; then DETACH=1; ORIGIN=""; fi
+if [ -n "$ORIGIN" ] && [ -n "$GITHUB" ]; then
+  echo "init.sh: --github would create a second remote, but origin is already $ORIGIN" >&2; exit 1
+fi
 
 # --- 2. confirmation ----------------------------------------------------------
 if [ "$YES" != 1 ]; then
@@ -76,8 +85,13 @@ if [ "$YES" != 1 ]; then
   [ "$KEEP_EXAMPLE" = 1 ] || echo "  - remove bundles/example and its inventory row"
   echo "  - regenerate indexes and run the lint (must be clean)"
   echo "  - set core.hooksPath=.githooks"
+  [ "$DETACH" = 0 ] || echo "  - detach origin, which is the template: your commits must never go there"
   echo "  - remove .wiki-template and make the initial commit"
-  [ -n "$GITHUB" ] && echo "  - create the private GitHub repository $GITHUB and push"
+  [ -z "$GITHUB" ] || echo "  - create the private GitHub repository $GITHUB and push"
+  if [ -n "$ORIGIN" ]; then
+    echo "  - push this commit, and every later one, to $ORIGIN"
+    echo "    (check that this repository is private)"
+  fi
   printf "Proceed? [y/N] "
   read -r answer
   case "$answer" in
@@ -114,6 +128,12 @@ fi
 
 # --- 5. hooks -----------------------------------------------------------------
 git config core.hooksPath .githooks
+if [ "$DETACH" = 1 ]; then
+  git remote rename origin template 2>/dev/null
+  git remote set-url --push template "disabled: a wiki is never pushed to its template"
+  git config --unset branch.main.remote || true
+  git config --unset branch.main.merge || true
+fi
 
 # --- 6. marker + initial commit ----------------------------------------------
 rm -f "$MARKER"
@@ -152,6 +172,8 @@ things for you — silence means no.
 
 Behind the scenes, when you want depth:
 
+  0. Writing by hand? cd "$(tools/session.sh my-topic)", edit, tools/commit.sh.
+     Searching? tools/search.py "plain words"
   1. docs/IMPLEMENTATION-GUIDE.md — the phased build manual (you are past
      phase 1; gates, remote+CI, weekly loop and the rest follow it)
   2. Your private denylist — the one releasability check that cannot live in

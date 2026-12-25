@@ -1,3 +1,7 @@
 # Local backups of edited files (convention: file.bak.YYYYMMDD_HHMMSS)
 *.bak.*
 *.bak
+__pycache__/
+.DS_Store
+# Obsidian keeps per-user settings in the vault
+.obsidian/
