@@ -12,13 +12,15 @@ bundle at `bundles/<name>/log.md`, **no frontmatter** (the lint enforces this).
 * **<Action>**: [<Title>](<bundle-relative path>) — <one-line summary>. (<actor>)
 ```
 
-- One entry per line, bullet form, in this exact shape — the metrics block of the weekly
-  lint greps these lines (they are the repository's telemetry).
-- Paths are bundle-relative: `references/slug.md`, `concepts/page.md`.
+- One entry per line, bullet form, in this exact shape — `tools/metrics.py` reads these
+  lines (they are the repository's telemetry).
+- Paths are bundle-relative: `references/slug.md`, `concepts/page.md`. A page of another
+  bundle is `../<bundle>/<dir>/<page>.md`.
 - An existing entry is **never edited or deleted** (§12.5); new entries are added under
   today's date.
 - `log.md` files merge with `merge=union` (`.gitattributes`) — concurrent append by two
-  agents is safe by construction.
+  agents is safe by construction; `tools/commit.sh` then removes the day heading that a
+  union merge repeats.
 
 ## Action vocabulary (closed set)
 
@@ -30,16 +32,16 @@ bundle at `bundles/<name>/log.md`, **no frontmatter** (the lint enforces this).
 | `Merge` | A duplicate was absorbed into a surviving page |
 | `Deprecation` | A page was marked outdated-but-kept |
 | `Lint` | The weekly semantic lint ran (report summary) |
-| `Query-miss` | A wiki search found nothing — the corpus gap signal |
+| `Query-miss` | Optional: a wiki search found nothing, and someone intends to fill the gap |
 
 ## Special form: `Query-miss`
 
-One line, **only** when a §8.E wiki search found nothing (never on successful searches):
+One line, optional, **only** when a §8.E wiki search found nothing:
 
 ```markdown
 * **Query-miss**: "<term>" — no coverage (<actor>)
 ```
 
 This entry goes to the `log.md` of the **closest bundle** even though no page was touched
-— it is the only usage feedback the wiki produces about itself, and what feeds the
-"corpus gaps" line of the weekly report.
+and feeds the weekly report. With the search journal on (CHARTE §8.E), gaps are recorded
+without it.

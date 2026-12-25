@@ -64,17 +64,17 @@
       ]
     },
     "covers": {
-      "description": "The pages a synthesis derives from, as bundle-relative paths. REQUIRED on type: Synthesis; FORBIDDEN on every other type (the lint enforces the prohibition — a JSON Schema cannot). Every target must exist and be linked in the body; no target may itself be a synthesis.",
+      "description": "The pages a synthesis derives from: /<dir>/<page>.md inside the bundle, ../../<bundle>/<dir>/<page>.md for a page of another bundle. REQUIRED on type: Synthesis; FORBIDDEN on every other type (the lint enforces the prohibition — a JSON Schema cannot). Every target must exist and be linked in the body; no target may itself be a synthesis.",
       "type": "array",
       "minItems": 1,
       "items": {
         "type": "string",
         "pattern": "\\.md$",
-        "examples": ["/concepts/page-a.md", "/entities/page-b.md"]
+        "examples": ["/concepts/page-a.md", "../../other-bundle/entities/page-b.md"]
       }
     },
     "routing_review": {
-      "description": "Required when the page was parked in the closest-fit bundle (CHARTE §7.3). Removed once the page is relocated or the attachment becomes final — the log entry says so.",
+      "description": "Required when the page was parked in the closest-fit bundle (CHARTE §7, step 3). Removed once the page is relocated or the attachment becomes final — the log entry says so.",
       "type": "object",
       "required": ["reason", "since"],
       "additionalProperties": false,
@@ -106,7 +106,7 @@
       "items": { "$ref": "#/$defs/code_ref" }
     },
     "applies_to": {
-      "description": "The system areas a piece of knowledge is about, as bundle-relative paths (CHARTE §13.2). Plain link — existence checked by the lint, no derivation coupling (that is `covers`). Recommended on Decision/Constraint.",
+      "description": "The system areas a piece of knowledge is about: /<dir>/<page>.md, or ../../<bundle>/<dir>/<page>.md (CHARTE §13.2). Plain link — existence checked by the lint, no derivation coupling (that is `covers`). Recommended on Decision/Constraint.",
       "type": "array",
       "minItems": 1,
       "items": {

@@ -4,9 +4,9 @@ title: <title>
 description: One sentence on the question this synthesis answers across pages.
 tags: [<kebab-case-tags>]
 status: draft              # `stable` only after human review (verified human:)
-covers:                    # REQUIRED — the pages it derives from, bundle-relative paths
+covers:                    # REQUIRED — the pages it derives from
   - /concepts/page-a.md
-  - /entities/page-b.md
+  - ../../<bundle>/entities/page-b.md   # a page of another bundle
 generated: { by: <agent>/<model>, at: <ISO-8601> }
 stale_after: <YYYY-MM-DD>
 sources:

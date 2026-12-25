@@ -5,15 +5,70 @@
 > agent skills are only on-ramps that point here. Every convention change happens HERE
 > first, in a dedicated commit — never in local skills.
 >
-> Version: template 2.0, derived from Charte v2.1 (2026-10-11) and template 1.0 ·
+> Version: template 2.1, derived from Charte v2.3 (2026-12-25) and template 2.0 ·
 > Bundle format:
 > [OKF v0.2](https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/main/okf/SPEC.md) ·
 > Pattern: [LLM Wiki (Karpathy)](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f) ·
 > Audience: public (default) — see §2, *Declared audience*
 >
 > Template lineage: this charter is an instance-neutral English derivation of a
-> production charter (v2.1). Upstream and template evolve separately — see
-> `docs/METHOD.md` ("Porting upstream changes") for how to carry a change across.
+> production charter (v2.3). Upstream and template evolve separately — see
+> `docs/METHOD.md` §8 for how to carry a change across, and for what 2.1 changed.
+
+**AGENT CARD — enough to search and for everyday writing.** It summarizes the contract;
+when in doubt, the section it cites is authoritative. Read only the section you need, not
+the whole document: `sed -n '/^## 5\./,/^## 6\./p' CHARTE.md`.
+
+*Search — before answering any knowledge question.*
+
+1. `tools/search.py "plain words"`, in the language of the pages. Pages come back ranked,
+   with their status.
+2. Read the first 1 to 3, then answer **citing their paths**.
+3. `WEAK MATCH` or `NOT COVERED`: rephrase once, then say that the wiki does not cover
+   the subject.
+4. `EXPIRED`: re-verify the fact before relying on it. `CONTESTED`: say so.
+5. `Linked pages in other bundles`: pages an agent judged worth linking to the first
+   results. Open one when the question goes beyond a single bundle.
+
+*Decide whether to write.* Is the knowledge **durable** (true in 6 months), **reusable**,
+**non-trivial** and **releasable as-is** (§2)? A single "no": do not write it here.
+Updating a page beats creating one. Useful to several bundles? **One page only**, the
+others link to it (§7.1).
+
+*Write, with a clone.*
+
+1. `cd "$(tools/session.sh <slug>)"`: a working copy of your own, up to date, invisible
+   to the others.
+2. Write the page: template §6.1, impersonal voice, one citation `[^id]` per claim. Link
+   it from at least one existing page, then run `tools/search.py --near <page>` for its
+   neighbours in other bundles. Set `generated`. If a synthesis covers the page
+   (`covers`), reread and update it too (§6.5).
+3. Add a line at the top of `log.md` (§9).
+4. `tools/commit.sh "wiki(<bundle>): <action> — <object>" "<agent>/<model>"`. If it
+   refuses, nothing was published: fix, run again.
+
+*Write, without a clone.* Branch and pull request, or the wiki's MCP server if there is
+one (§8). Never `main`.
+
+*Which section to read.*
+
+| You want to… | Section |
+|---|---|
+| choose the bundle of a new page | §3 (inventory), then §7 |
+| write knowledge that several bundles need | §7.1 |
+| fill in the frontmatter | §5 |
+| ingest a source, a book | §6.2, §6.3, §8.A |
+| ingest a Word or PDF document | §13.5 |
+| record a decision or a constraint, cite code, map a codebase | §13 |
+| merge or deprecate a page | §8.C, §8.D |
+| touch a synthesis | §6.5 |
+| propose a bundle | §6.4, §10 |
+
+*Never.* Modify `raw/` or an `index.md` · rewrite a log entry · create a bundle or a
+synthesis without the owner's explicit "yes" (silence means no) · write a secret, a
+private name, a machine identifier or a private URL · set `verified` without a real
+verification · commit without `tools/commit.sh` · read or cite the denylist. Full list:
+§12.
 
 ---
 
@@ -110,6 +165,10 @@ bundles/<name>/
 
 - Files in `kebab-case.md`, **one subject = one file**. The OKF ID of a concept is its
   path without `.md`.
+- **Links.** Inside the bundle: `/concepts/x.md`, from the bundle root. To another
+  bundle: `../../<bundle>/<dir>/<page>.md` (`../<bundle>/…` from `log.md`). The form
+  `/../<bundle>/…` is refused by the lint. OKF only defines internal links and tolerates
+  the others: a bundle released on its own stays valid.
 - `raw/`: `YYYY-MM-DD-<slug>.md`. Immutable after ingestion — a new version of a source
   is a new dated file, never a rewrite.
 - Extra sub-directories are possible if a bundle needs them (e.g. `playbooks/`): declare
@@ -132,13 +191,13 @@ schemas and templates change in the same commit.
 | `title` | Required here | Human-readable name of the subject |
 | `description` | Required here | **One sentence.** It is the index line: agents scan title+description before opening |
 | `tags` | Required here (≥1) | Kebab-case list: `[ai-llm, self-hosting]`. A new tag is allowed if no existing one fits; flag it in the commit message |
-| `status` | Required here | `draft` (medium confidence, incomplete, open contradiction) · `stable` · `deprecated` (kept for the record) |
-| `stale_after` | Required if the knowledge is dated | `YYYY-MM-DD`. Any page citing a version, a service state, a price, a dated figure MUST carry one |
+| `status` | Required here | `draft` (medium confidence, incomplete, open contradiction) · `stable` · `deprecated` (kept for the record). `tools/triage.py` moves to `stable` every draft with a public source, citations, no contradiction (`contested`) and no `routing_review`. An *Open questions* section does not hold a page back: saying what is not known is normal in a sound page. To keep a draft, set `contested` or leave a `TODO` in the body |
+| `stale_after` | Required if the knowledge is dated | `YYYY-MM-DD`. Any page citing a version, a service state, a price, a dated figure MUST carry one; the others **carry none** (`tools/triage.py` removes it, except next to `code_refs`) |
 | `generated` | Required here | `{ by: <actor>, at: <ISO-8601> }` — `at` = last significant edit |
 | `verified` | Forbidden except after real verification | `{ by: <actor>, at: <date> }` (or a list). `human:` = human review, reserved for the owner or on their explicit instruction. An agent re-checking against an independent source puts its own actor (= the "machine-confirmed" tier). NEVER set `verified` when creating the page |
-| `covers` | **Required on a synthesis** (§6.5), forbidden elsewhere | List of bundle-relative paths to the pages the synthesis derives from. The lint checks their existence, their linkage in the body, the absence of a synthesis among them, and that the synthesis is not behind their `generated.at` |
-| `routing_review` | Required if the page was **parked in the closest fit** (§7.3) | `{ reason: <one sentence>, candidate: <suspected bundle, or omitted>, since: YYYY-MM-DD }`. Marks a page whose current bundle is a best fit, not a right fit. The lint lists them on every run; the weekly lint (§8.F) and every new-bundle validation (§10) re-judge them. It is removed — the log entry says so — as soon as the page is relocated or the attachment becomes final |
-| `contested` | Optional — open contradiction | `true`, or a short sentence describing the between-sources contradiction affecting the core of the page (generalizes §7.5 when *Open questions* is not enough to flag it). The weekly lint (§8.F) lists `contested` pages and resolves them by rotation; it is removed as soon as the contradiction is settled (pages updated, or `deprecated`) |
+| `covers` | **Required on a synthesis** (§6.5), forbidden elsewhere | List of paths to the pages the synthesis derives from: `/concepts/x.md`, or `../../<bundle>/…` for a page of another bundle. The lint checks their existence, their linkage in the body, the absence of a synthesis among them, and that the synthesis is not behind their `generated.at` |
+| `routing_review` | Required if the page was **parked in the closest fit** (§7, step 3) | `{ reason: <one sentence>, candidate: <suspected bundle, or omitted>, since: YYYY-MM-DD }`. Marks a page whose current bundle is a best fit, not a right fit. The lint lists them on every run; the weekly lint (§8.F) and every new-bundle validation (§10) re-judge them. It is removed — the log entry says so — as soon as the page is relocated or the attachment becomes final |
+| `contested` | Optional — open contradiction | `true`, or a short sentence describing the between-sources contradiction affecting the core of the page (generalizes §7, step 5, when *Open questions* is not enough to flag it). The weekly lint (§8.F) lists `contested` pages and resolves them by rotation; it is removed as soon as the contradiction is settled (pages updated, or `deprecated`) |
 | `code_refs` | **Required on `type: Decision`** (§13), optional elsewhere | List of code references `{repo, commit, path, lines?, note?}` — full grammar §13.2. A page carrying `code_refs` MUST also carry `stale_after`: a pinned commit IS a version |
 | `applies_to` | Optional (recommended on Decision/Constraint) | List of bundle-relative paths to the system areas the knowledge is about — same path grammar as `covers`, but a plain link with **no** derivation coupling: only existence is checked. Not a duplicate of `covers`, not `affects` |
 | `source_file` | Required on a raw ingested from a **binary document**, forbidden elsewhere | `{name, sha256, stored_at, size_bytes?}` — the ORIGINAL binary's hash (the dedup key for documents) and its out-of-repo location. Always appears together with `conversion` (§13.2) |
@@ -185,9 +244,14 @@ are bundle-relative: [Other Concept](/concepts/other-concept.md).
 ### 6.2 Source digest (`references/`)
 
 Identical, with `type: Reference`, `sources[0].resource` = **canonical URL of the source**
-(deduplication key: always check that no existing reference carries this URL before
-creating one), and a body that summarizes **what this source says** (not what we know
-about the subject).
+(deduplication key: always check that no existing reference, **in any bundle**, carries
+this URL before creating one), and a body that summarizes **what this source says** (not
+what we know about the subject).
+
+**Books and long reports.** Beyond 64 KiB, the digest is split by chapter range:
+`references/<slug>.md` keeps the canonical URL and becomes the table of chapters; each
+slice lives in `references/<slug>-chNN-MM.md`, with the same `sources`, a description
+naming its chapters and a link to the entry page. Knowledge pages cite the entry page.
 
 ### 6.3 Header of a `raw/` file
 
@@ -259,14 +323,19 @@ stricter regime than other pages.
 1. It answers **a question no single page answers** (relations, trade-offs, order of
    operations, contradictions between sources). Additivity test: remove every sentence
    that reformulates an existing page; if nothing remains, the page must not exist.
-2. The theme already counts **≥ 5 pages** in the bundle. A synthesis is never the first
-   page of a subject: structure is a **consequence** of content, never a precondition.
+2. The theme already counts **≥ 5 pages**, in the bundle or spread over several. A
+   synthesis is never the first page of a subject: structure is a **consequence** of
+   content, never a precondition.
 3. **Explicit owner approval, as for a bundle (§10) — silence means no.** The agent
    proposes (in conversation, on its channel, or by PR), the owner decides. One synthesis
    per theme: updating > creating.
 4. It does not replace `index.md`, which already lists titles and descriptions and always
    stays current. A synthesis that **enumerates** the pages of the bundle is redundant:
    that is the main anti-pattern.
+5. **A question that spans several bundles**: the synthesis lives in the bundle where the
+   question arises, and its `covers` cites the pages of the others. The same invariants
+   apply: modifying a covered page means updating the synthesis, whatever its bundle
+   (`grep -l "<page>.md" bundles/*/syntheses/*.md`).
 
 **Writing order (hard rule).** Write **first in the detail page**, only then summarize in
 the synthesis. Never the other way: nothing may exist solely in a synthesis.
@@ -276,9 +345,9 @@ the synthesis. Never the other way: nothing may exist solely in a synthesis.
 ```yaml
 type: Synthesis
 status: draft              # `stable` only after human review (verified human:)
-covers:                    # REQUIRED — the pages it derives from, bundle-relative paths
+covers:                    # REQUIRED — the pages it derives from
   - /concepts/page-a.md
-  - /entities/page-b.md
+  - ../../<bundle>/entities/page-b.md   # a page of another bundle
 generated: { by: <actor>, at: <ISO-8601> }
 stale_after: <YYYY-MM-DD>
 ```
@@ -404,13 +473,43 @@ Run in order, on every urge to write:
    suspected bundle if one is identifiable), flag it in the commit message and say it in
    the log entry. A page parked by default without `routing_review` is invisible to
    review: that is the debt we refuse to create.
-4. **Existing page or new one?** Mandatory search before creation (§11: index + ripgrep
-   on titles/descriptions, think of alternate titles). **Update > create.** Duplicate
-   discovered → `merge` operation (§8.C).
+4. **Existing page or new one?** Mandatory search before creation (§11; try two
+   phrasings). **Update > create.** Duplicate discovered → `merge` operation (§8.C).
 5. **Which status?** `draft` if medium confidence or open contradiction; `stable`
    otherwise; `stale_after` set if the knowledge is dated. Contradiction between sources:
-   do not settle silently → *Open questions* section + `draft` if the core of the page is
-   affected.
+   do not settle silently → *Open questions* section, plus `contested` and `draft` if the
+   core of the page is affected.
+
+### 7.1 Knowledge that several bundles need
+
+**A piece of information has a single page, in a single bundle; the others lead to it
+with a link.** Copied, it would be corrected in one place and wrong in the other.
+
+**The home bundle** is the one where you would go to correct the fact if it changed. When
+in doubt: the one with the most general subject.
+
+| Situation | What to do |
+|---|---|
+| The same fact serves several bundles | One page in the home bundle. From the others, a link in the sentence where the fact serves |
+| A general principle and its application | Two pages. The application refers to the principle without re-explaining it |
+| One source feeds several bundles | A single digest (`references/`), in the bundle it concerns most. Every page that uses it cites it and links the digest |
+| A price, a version, a dated figure | Written in the home page only, never copied |
+| The answer confronts pages of several bundles | A synthesis (§6.5), **with the owner's explicit approval** |
+
+**Finding the neighbours**: `tools/search.py --near <page>` lists the pages of other
+bundles already linked, then the closest ones that are not. These are computed
+candidates, and many of them do not belong: link only the one that a reader of the page
+would gain from opening. `commit.sh` recalls these neighbours for new pages, without
+blocking anything.
+
+**Writing the link** (form: §4):
+
+- the sentence says **why** to go there; a link without a reason helps nobody;
+- **one direction is enough** between bundles, where it serves the reader: the search
+  shows inbound links too;
+- do not name the bundle in the sentence: the name becomes wrong when the page moves;
+- adding a link does not change what the page says: `generated` and `verified` stay as
+  they are. One log line in every bundle where a page is modified.
 
 ## 8. The six operations
 
@@ -421,9 +520,16 @@ reports any unclean `git status`). If a piece of work cannot be finished, commit
 as `status: draft` is always better than leaving it hanging. **Two write channels exist,
 and they share the same lint.**
 
-- **Local channel** — the agent has the working repository:
-  **`tools/commit.sh "<message>" "<actor>"`**, which regenerates the indexes, lints,
-  commits under a lock and pushes. Never commit by hand, bypassing the hook.
+- **Local channel** — the agent has the repository. **One writing session = one working
+  copy**: `cd "$(tools/session.sh <slug>)"` opens a worktree at the latest state of
+  `main`; two sessions never see each other's unfinished files, and the main clone
+  remains the copy everyone reads. Then **`tools/commit.sh "<message>" "<actor>"`**:
+  under a lock, it commits the current copy, rebases it on `main`, regenerates the
+  indexes, lints the result and pushes (without a remote, the commit lands on the main
+  clone's branch). If it refuses (red lint, or the same line changed elsewhere), nothing
+  was published and the files stay in place. The same slug reopens an unfinished session;
+  finished ones are tidied away by themselves. Committing from the main clone remains
+  possible, but takes everything that lies there.
 - **Remote channel** — the agent only has the git API (no clone, no shell): **never
   write on `main`.** Create a branch `agent/<actor>/<slug>`, write the files there, open
   a **pull request**. CI replays exactly the same lint (`lint.py --ci`). The merge of a
@@ -439,7 +545,14 @@ and they share the same lint.**
   specific to this channel, because the index generator cannot run there: **touch no
   `index.md`** (§12.2 remains whole — CI regenerates them, and re-commits them itself
   after the merge) and **carry the actor in the commit message** (`Acting-Agent:
-  <actor>`), the branch alone not being enough to identify it.
+  <actor>`), the branch alone not being enough to identify it. A wiki MCP server, if you
+  build one (`docs/guides/MCP-SERVER.md`), rides this same channel: it takes page
+  contents or exact replacements, writes the log and the indexes itself, and lints
+  **before** it opens the pull request.
+
+**The template is not a channel.** A wiki is never pushed to the repository it was cloned
+from: `tools/init.sh` detaches that remote, `tools/commit.sh` and the `pre-push` hook
+refuse it. A force-push does not take a public commit back.
 
 ### A. `ingest` — a source enters the wiki
 
@@ -447,12 +560,14 @@ and they share the same lint.**
    Large document: one file per chapter. A binary document (DOCX, PDF, EPUB…) goes
    through the §13.5 pipeline — its raw header additionally records `source_file` and
    `conversion`.
-2. Dedup: `rg -l "resource: <URL>" bundles/<b>/references/` — if a reference already
-   exists, update it instead of creating.
+2. Dedup: `grep -rl "<URL>" bundles/*/references/` — if a reference already exists, **in
+   any bundle**, update it instead of creating, and link it from the pages that use it
+   (§7.1). The lint refuses two digests of one source in two bundles.
 3. Create/update `references/<slug>.md` (§6.2): what the source says.
 4. Update **every** knowledge page touched (one source often feeds several
-   concepts/entities); create the missing ones (tree §7). Weave the links both ways in
-   the page bodies.
+   concepts/entities); create the missing ones (tree §7). Inside the bundle, weave the
+   links both ways in the page bodies; from one bundle to another, one direction is
+   enough (§7.1).
 5. Log entry + `tools/commit.sh "wiki(<b>): ingest — <source title>" "<actor>"`.
 
 ### B. `update` — the knowledge evolves
@@ -471,8 +586,9 @@ and they share the same lint.**
 2. Turn the absorbed page into a tombstone: `status: deprecated`, body reduced to
    `Merged into [X](/…/x.md).` — or delete it if it was never linked.
 3. Redirect every inbound link:
-   `rg -l "<absorbed-path>" bundles/<b>/ | xargs sed -i 's|<absorbed-path>|<surviving-path>|g'`
-   then reread the diff.
+   `grep -rl "<absorbed-path>" bundles/<b>/ | xargs sed -i 's|<absorbed-path>|<surviving-path>|g'`
+   then reread the diff. Links from other bundles end with `<b>/<absorbed-path>`: find
+   them with `grep -rl "<b><absorbed-path>" bundles/`.
 4. Log (`Merge`) + commit.
 
 ### D. `deprecate` — outdated knowledge kept for the record
@@ -483,29 +599,43 @@ to instead. Do not delete (git history does not replace readability). Log + comm
 ### E. `query` — wiki-first protocol (read)
 
 1. Search (§11) before answering any knowledge question.
-2. Found → answer **citing the wiki files** (paths). Ignore `deprecated` pages unless
-   history is asked for; flag a passed `stale_after` in the answer.
-3. Absent/partial → answer through normal research, then run the §7 tree: if the
+2. Found → answer **citing the wiki files** (paths). Flag an `EXPIRED` or `CONTESTED`
+   page in the answer. `deprecated` pages do not show (`--deprecated` for history). Under
+   the results, `Linked pages in other bundles` gives at most four pages of other
+   bundles, linked in either direction with the first three: open them when the question
+   goes beyond one bundle, and cite every path you used.
+3. `WEAK MATCH` or `NOT COVERED` → rephrase once, then answer through normal research
+   **saying that the wiki does not cover the subject**, and run the §7 tree: if the
    knowledge produced deserves it, it enters the wiki (operation A or B).
-4. **If the search found nothing**: leave a `Query-miss` entry in the `log.md` of the
-   closest bundle (§9) — this is what makes the corpus gaps visible, the only usage
-   feedback the wiki produces about itself. One line, on failure only (never on
-   successful searches).
+4. **Gaps can record themselves.** With the owner's consent, every search leaves a line in
+   a journal private to the machine (query, agent, best page, coverage; 90 days, never in
+   the repository). Creating its directory turns it on:
+   `mkdir -p ~/.local/state/llm-wiki/<clone name>`. The weekly report draws from it the
+   subjects searched without an answer and the expired pages that were really consulted.
+   A `Query-miss` log entry (§9) is optional: use it for a gap someone intends to fill,
+   or when the journal is off.
 
 ### F. `lint` — maintenance
 
 - **Structural, tooled** (`python3 tools/lint.py`): minimal OKF conformance, broken
-  links, stale indexes, wild bundle, publishability scan, **computed freshness signals**
-  (informational, never blocking): passed `stale_after`, freshness lag (a page whose
-  `generated.at` trails by more than ~90 days behind the most recent `last_modified` of
-  its own `sources`), pages longer than ~200 lines (split candidates — "one subject =
-  one file"). Run by the pre-commit hook and CI — an agent may run it at any time.
+  links, stale indexes, wild bundle, publishability scan, one digest per source,
+  **computed freshness signals** (informational, never blocking): passed `stale_after`,
+  freshness lag (a page whose `generated.at` trails by more than ~90 days behind the most
+  recent `last_modified` of its own `sources`), pages longer than ~200 lines (split
+  candidates — "one subject = one file") and source digests over 64 KiB (§6.2). Run by
+  `commit.sh`, the pre-commit hook and CI — an agent may run it at any time.
+- **Mechanical triage** (`tools/triage.py --apply`, actor `process:triage`, run by the
+  weekly maintenance): promotes drafts with nothing against them and removes pointless
+  expiry dates, by the two rules of §5. Without `--apply` it only reports. It never
+  touches syntheses.
 - **Semantic, weekly** (a maintenance agent, actor `process:lint-weekly`): passed
-  `stale_after` and freshness lags (re-verify → update + new date, or `deprecated`),
-  dormant `draft`s > 30 days (consolidate or flag), **behind syntheses** (the lint flags
-  them): reread the synthesis against its covered pages, update it and refresh
-  `generated.at` — never just push the date forward; **`routing_review` pages** (the
-  lint lists them with their age): re-judge each against the current inventory — if a
+  `stale_after`, **first on the pages that were consulted** according to the search
+  journal (re-verify → update + new date, or `deprecated`) — an expired page nobody reads
+  costs nothing, the search flags it; freshness lags; drafts the triage did not promote
+  (report them by reason, not page by page); **behind syntheses** (the lint flags them):
+  reread the synthesis against its covered pages, update it and refresh `generated.at` —
+  never just push the date forward; **`routing_review` pages** (the lint lists them with
+  their age): re-judge each against the current inventory — if a
   bundle now claims it, propose the move; if ≥ 3 pages point at the same candidate
   bundle, **open a §10 proposal**; if the attachment has become natural, propose removing
   the marker; otherwise do nothing and say so; **`contested` pages** (§5) — resolve by
@@ -520,14 +650,16 @@ to instead. Do not delete (git history does not replace readability). Log + comm
   escalated by name in the weekly report. Then: pages longer than ~200 lines: propose
   splitting; presumed duplicates
   (propose a `merge`, **never an automatic merge**), contradictions (rotating review of
-  a tag cluster), stale `verified` (`generated.at` much later → remove `verified`),
-  orphan pages (link them or flag them); **non-empty `git status --porcelain`**: settle
-  or document (WIP rule, §8 preamble). At the end of the report, a **metrics block**
-  (produced by `tools/metrics.py`, which automates the greps over the `log.md`s —
-  the repository's minimal telemetry): this week's actions
-  per bundle, the week's `Query-miss` (the gaps), pages per bundle **against the ~100
-  threshold of §11**, pages never cited in any log entry (dead weight). Report to the
-  owner + log (`Lint`).
+  a tag cluster, every other week a theme **present in several bundles**); **unlinked
+  neighbours** of the pages written this week (`tools/search.py --near`, three links at
+  most); stale `verified` (`generated.at` much later → remove `verified`),
+  orphan pages (link them or flag them); **unfinished sessions**
+  (`tools/session.sh --list`) and non-empty `git status --porcelain`: settle or document
+  (WIP rule, §8 preamble). At the end of the report, a **metrics block**
+  (produced by `tools/metrics.py` from the `log.md`s and the search journal): this week's
+  actions per bundle, the week's searches and the subjects left without an answer, pages
+  per bundle, dead weight (pages that no log entry names **and** no other page links to).
+  Report to the owner + log (`Lint`).
 
 ## 9. Logging and provenance
 
@@ -542,7 +674,7 @@ to instead. Do not delete (git history does not replace readability). Log + comm
 ```
 
 Actions: `Creation`, `Ingest`, `Update`, `Merge`, `Deprecation`, `Lint`, `Query-miss`
-(one line, only when a §8.E wiki search found nothing:
+(optional, one line, only when a §8.E wiki search found nothing:
 `* **Query-miss**: "<term>" — no coverage (<actor>)`). An existing entry is never
 edited; add under today's date (create the section if needed).
 
@@ -576,16 +708,19 @@ publishability-compatible (no personal names).
 4. **Creation after validation**: the owner runs `tools/new-bundle.sh <name>` (or by
    hand: §4 skeleton + **the §3 inventory row** — the inventory is authoritative, the
    lint refuses any non-inventoried directory) and the proposal is moved to
-   `proposals/validated/` or deleted.
+   `proposals/validated/` (`proposals/refused/` if the owner says no), never into the
+   bundle, where it would be indexed as knowledge.
 5. **Relocation sweep (mandatory, same commit or the next)**: review **all** pages
    carrying `routing_review` (the lint lists them) and those the new scope could claim.
    Each is either moved (traced `merge`/move operation: new path, inbound links
    redirected, `routing_review` removed, log entry in **both** bundles), or kept with an
    updated `routing_review.reason` explaining why it stays. A bundle created without
    this sweep leaves the wiki in the exact state that motivated its creation.
-6. **Bundle split — when a bundle outgrows the ~100-page threshold (§11).** The weekly
-   metrics flag a bundle at ≥ ~100 pages; the flag must appear **two weeks in a row**
-   before a proposal is filed (a one-week spike is noise). The proposal reuses §6.4
+6. **Bundle split — when a bundle holds two subjects.** Size alone is not a reason: the
+   search ranks every page of the wiki together, so a large bundle does not hide its
+   pages. Propose a split when the scope sentence of §3 no longer describes the content
+   without an "and", or when the search journal shows that the partition gets in the way
+   of finding pages. The proposal reuses §6.4
    with one additional mandatory section, `## Split plan`: which sub-directories and
    pages move, what stays, residual overlaps. Arbitration is the owner's — silence
    means no, as everywhere. After validation: `tools/new-bundle.sh <child>` (the owner
@@ -599,31 +734,42 @@ publishability-compatible (no personal names).
 
 ## 11. Search
 
-Current tier: **index + ripgrep** (sufficient below ~100 pages per bundle).
+**One engine for every agent**: `tools/search.py`, BM25 ranking (SQLite FTS5, Python's
+standard library, no service and no index to maintain). Local agents run the script; an
+MCP server should import the same code. `raw/`, `log.md` and the generated indexes are
+excluded.
 
 ```bash
-# Overview of a bundle
-cat bundles/<b>/index.md
-# Search a subject across index lines (title+description)
-rg -i "<term>" bundles/*/index.md bundles/*/*/index.md
-# Search frontmatters (titles, descriptions, tags)
-rg -i --glob '!raw/**' "^(title|description|tags):.*<term>" bundles/
-# Full text, excluding raw sources
-rg -i --glob '!raw/**' "<term>" bundles/<b>/
-# Dedup before creation (alternate titles! try several phrasings)
-rg -il "(<term1>|<term2>|<synonym>)" bundles/<b>/
+tools/search.py "prove a scheduled job delivered"    # plain words; the 8 best pages
+tools/search.py '"exit 218"'                         # an exact phrase, in quotes
+tools/search.py --bundle <b> -n 5 "webhook signature"
+tools/search.py --json "log replication"             # for a script
+tools/search.py --near bundles/<b>/concepts/<p>.md   # neighbours in other bundles (§7.1)
+cat bundles/<b>/index.md                             # full map of a bundle, to route a creation
+grep -rin "<pattern>" bundles/<b>/ --exclude-dir=raw # every occurrence of a precise pattern
 ```
 
-Next tier (when a bundle passes ~100 pages, on the owner's decision): `qmd` in
-**BM25-only mode** (`qmd search`). The hybrid mode `qmd query` (local LLMs) is not viable
-on this class of machine: measured at several minutes per query on CPU-only hosts.
+It is not a regular expression: words are stemmed and combined, order does not matter. A
+search always returns the closest pages; the mention `WEAK MATCH` is what says that the
+subject is probably not covered.
+
+**Two ways to relate bundles, not to be confused.** When reading, only the links written
+by an agent come up: "the best page of every other bundle" was tried upstream and was
+mostly noise. When writing, the proximity computation proposes and the agent judges.
+
+`tests/measure-search.py` measures the ranking on a set of reference questions
+(`tests/search-gold.json`, empty at first: fill it with real questions about your pages).
+Run it after any change to the engine. The constants at the top of `tools/search.py` were
+tuned on a corpus of about 400 pages; adjust them on yours. A vector search or an external
+engine is only justified if this measure drops, on the owner's decision.
 
 ## 12. What an agent NEVER does
 
 1. Modify or delete a file of `raw/` after ingestion.
 2. Edit an `index.md` by hand (they are generated).
-3. Commit without lint: on the host machine, bypassing the hook/`tools/commit.sh`;
-   remotely, by writing on `main` instead of opening a pull request (§8).
+3. Commit without lint: on the host machine, bypassing `tools/commit.sh`; remotely, by
+   writing on `main` instead of opening a pull request (§8). Push the wiki to the
+   template it was cloned from.
 4. Create a directory under `bundles/` without the validated inventory row (§10).
 5. Rewrite or delete an entry of `log.md`.
 6. Write personal data, an instance identifier, a private URL or a secret (§2) — the
@@ -743,7 +889,7 @@ error (re-ingestion); same-date duplicates are the chapters of one split ingesti
 | A lesson from a failure (blind spot of a test, trap of an environment) | a *Failure lessons* section on the page concerned — never a new type |
 
 Campaign **results** stay out entirely (§13.3): a result is an action-system state,
-not knowledge — the filter of §7.1 rejects it (not durable past the next run).
+not knowledge — the filter of §7, step 1, rejects it (not durable past the next run).
 
 ### 13.5 Ingesting binary documents (DOCX, PDF, EPUB…)
 
