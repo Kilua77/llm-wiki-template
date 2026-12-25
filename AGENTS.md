@@ -2,8 +2,13 @@
 
 This repository is a multi-agent knowledge wiki: [Karpathy's LLM Wiki pattern](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f), bundles in the [OKF v0.2](https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/main/okf/SPEC.md) format.
 
-**Before any read or write: read [CHARTE.md](CHARTE.md) — the single contract.**
-The full operating protocol lives in [docs/AGENT-PROTOCOL.md](docs/AGENT-PROTOCOL.md).
+**Start with the agent card at the top of [CHARTE.md](CHARTE.md)**
+(`sed '/^## 1\./q' CHARTE.md`). It is enough to search and for everyday writing, and says
+which section to read for the rest. The charter is the single contract; the full operating
+protocol lives in [docs/AGENT-PROTOCOL.md](docs/AGENT-PROTOCOL.md).
+
+- Search: `tools/search.py "plain words"`
+- Write: `cd "$(tools/session.sh <slug>)"`, then `tools/commit.sh`
 
 **Teach while operating** (protocol §0): you are the user's guide into this system,
 especially while the wiki is young — route their intent to the right method, explain
@@ -15,8 +20,9 @@ charter §13 and protocol §4bis.
 **Machine prerequisites for the tools** (`tools/`): Python 3 + PyYAML —
 `pip3 install -r tools/requirements.txt` (on a system-managed Python, recent Ubuntu
 or Homebrew: `python3 -m pip install --user --break-system-packages -r
-tools/requirements.txt`) — plus `flock` for `commit.sh`. If `init.sh` has not been
-run yet, git hooks are not wired: `git config core.hooksPath .githooks`.
+tools/requirements.txt`) — plus `flock` for `commit.sh`. If a `.wiki-template` file is
+present, this is still the template: have the owner run `tools/init.sh` before writing
+anything (it wires the git hooks and detaches the clone from the public template).
 
 The five capital prohibitions (detail and nuance in the charter):
 
@@ -29,7 +35,7 @@ The five capital prohibitions (detail and nuance in the charter):
 
 Two write channels, one lint (CHARTE §8):
 
-- **Local agent**, with the working repository:
+- **Local agent**, in a session (`tools/session.sh <slug>`):
   `tools/commit.sh "wiki(<bundle>): <action> — <object>" "<actor>"`.
 - **Remote agent**, with only the git API: branch `agent/<actor>/<slug>` then a pull
   request — **never `main`**, never an `index.md` (CI regenerates them), and the

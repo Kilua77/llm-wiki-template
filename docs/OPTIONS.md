@@ -26,7 +26,8 @@ installed on the single repository.
 Charter §8.F defines the checklist; any scheduler works (cron, systemd timer, an
 agent platform's job runner) — what matters is that the actor signs as
 `process:lint-weekly`, never creates/merges/synthesizes anything, and the report
-ends with the metrics block grepped from the `log.md`s.
+ends with the block printed by `tools/metrics.py`. Run `tools/triage.py --apply` first,
+as `process:triage`.
 
 ## 5. Bulk export from other LLM platforms
 
@@ -146,7 +147,17 @@ paid-for pitfalls, and a build checklist with exit criteria — lives in
 **[guides/MCP-SERVER.md](guides/MCP-SERVER.md)**. No code ships with the template:
 the configuration is per-instance by design.
 
-## 7. Beyond
+## 7. The search journal
+
+One JSON line per search — query, agent, best page, coverage — in
+`~/.local/state/llm-wiki/<clone name>/search.jsonl`, mode 600, purged after 90 days,
+never in the repository. **Off until you create the directory** (SETUP A7), because it
+records what people and agents ask. It feeds three things: the gaps of the weekly report,
+the expired pages worth re-verifying first, and real questions for
+`tests/search-gold.json`. Set `WIKI_AGENT=<agent>/<model>` in each agent's environment to
+tell them apart; `WIKI_SEARCH_LOG=off` silences one call.
+
+## 8. Beyond
 
 Ideas that traveled well in production and may fit yours: a conversation-mining
 routine (periodic export of *external* session logs → on-demand distillation → a

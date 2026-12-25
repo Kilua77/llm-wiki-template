@@ -49,19 +49,23 @@ The posture in three words: **teach, propose, defer.**
 Before answering any knowledge question, search the wiki first:
 
 ```bash
-ls bundles/                                              # existing bundles
-cat bundles/<b>/index.md                                 # map of one bundle
-rg -i "<term>" bundles/*/index.md bundles/*/*/index.md   # index lines (title+description)
-rg -i --glob '!raw/**' "<term>" bundles/                 # full text, excluding raw sources
+tools/search.py "prove a scheduled job delivered"   # plain words, 8 best pages, ranked
+tools/search.py '"exit 218"'                        # an exact phrase or error code
+cat bundles/<b>/index.md                            # map of one bundle
 ```
 
-- Found → answer **citing the page paths**. Flag any passed `stale_after`; ignore
-  `deprecated` pages unless history is asked for.
+- Plain words, in the language of the pages — not a regular expression. Leave `--bundle`
+  out unless you are sure: the search ranks all bundles together.
+- Read the first 1 to 3 pages, then answer **citing their paths**.
+- `EXPIRED` → re-verify the fact before relying on it. `CONTESTED` → say so.
+  `deprecated` pages are hidden (`--deprecated` for history).
+- `Linked pages in other bundles`, under the results, are pages a writer judged worth
+  linking. Open one when the question goes beyond a single subject.
+- `WEAK MATCH` or `NOT COVERED` → rephrase **once**, then say that the wiki does not
+  cover the subject, answer through normal research, and run the filter below on what
+  you learned. If the search journal is on (CHARTE §8.E), the gap is already recorded:
+  never put personal data in a query. Name yourself with `WIKI_AGENT=<agent>/<model>`.
 - The conversation adds something new to an existing page → `update` operation.
-- **Nothing found → leave a `Query-miss` entry** in the closest bundle's `log.md`
-  (one line, failure only): `* **Query-miss**: "<term>" — no coverage (<actor>)`.
-  This is the corpus-gap signal the weekly report feeds on. Then answer through
-  normal research and run the filter below on what you learned.
 
 ## 2. Should it be written? — the 3+1 filter
 
@@ -104,7 +108,7 @@ every candidate bundle (plus a few pages when unsure) — the wiki classifies by
 
 | Situation | Gate |
 |---|---|
-| An active bundle fits (scope matches, out-of-scope respected) | Write there. If it is only a best fit, set `routing_review` (§7.3) |
+| An active bundle fits (scope matches, out-of-scope respected) | Write there. If it is only a best fit, set `routing_review` (§7, step 3) |
 | No bundle fits, a `proposals/` file already covers the scope | **Enrich the existing proposal** — never file a second one, never `[SILENT]` |
 | No bundle, no proposal, cohesive theme (≥ ~10 pages potential, durable need) | File `proposals/YYYY-MM-DD-<slug>.md` (template §6.4), commit, **notify the owner**. Never create the bundle |
 | No bundle, no proposal, no cohesion | `[SILENT]` |
@@ -121,9 +125,11 @@ arbitration.
 
 ## 4. Writing
 
-1. Read the charter once per session if you have not already (§5 fields, §6
-   templates, §7 decision tree, §8 operations).
-2. **Deduplicate before creating** — search alternate titles too. **Update > create.**
+0. **Open a session**: `cd "$(tools/session.sh <slug>)"`. It is a working copy of your
+   own; everything below happens there.
+1. Read the agent card of the charter, then only the sections it points to for your case
+   (§5 fields, §6 templates, §7 decision tree, §8 operations).
+2. **Deduplicate before creating** — search with two phrasings. **Update > create.**
    Duplicate found → `merge` operation.
 3. Copy a skeleton from `templates/`, fill it, and validate the frontmatter against
    `schemas/frontmatter-page.schema.json` if you can — the lint is the gate, the
@@ -139,7 +145,12 @@ arbitration.
      published tomorrow as-is, would anyone regret it?"* — if yes, it does not go in.
 5. `contested: true` (or a one-liner) when sources openly contradict on the core of
    the page; `stale_after` whenever a version, price, or dated figure is cited.
-6. Update the bundle's `log.md`, then commit (§6 below).
+6. **Relate it** (CHARTE §7.1). A fact useful to several bundles has one page, in the
+   bundle where you would go to correct it; the others link to it:
+   `[Title](../../<bundle>/<dir>/<page>.md)`, in the sentence where it serves. Run
+   `tools/search.py --near <page>` and link only what a reader would gain from opening:
+   most candidates are not worth it. One direction is enough between bundles.
+7. Update the bundle's `log.md`, then commit (§6 below).
 
 ### Ingest, concretely
 
@@ -151,7 +162,9 @@ the capture is 100% about an existing concept):
    content's hash against existing raws for that URL: identical → skip (at most
    refresh the reference's `last_modified`); different → new dated file, never a
    rewrite.
-2. `references/<slug>.md` — what *this source* says (not what we know).
+2. `references/<slug>.md` — what *this source* says (not what we know). One digest per
+   source for the whole wiki: `grep -rl "<URL>" bundles/*/references/` first, and link the
+   existing one if another bundle holds it. Over 64 KiB, split it by chapter range (§6.2).
 3. **Update** of each existing page the source feeds: add it to `sources`, extend the
    body with a paragraph citing `[^<id>]`, refresh `generated.at`.
 4. **Create** a concept/entity page for genuinely new material — with bilateral links
@@ -234,8 +247,9 @@ One-liners — the full procedures are charter §8:
   reread the diff.
 - **`deprecate`** — outdated but kept: `deprecated` + a header line saying why and
   what to turn to. Never delete.
-- **`query`** — wiki-first reading, with `Query-miss` on failure (§1 above).
-- **`lint`** — structural (`python3 tools/lint.py`, any time) and semantic (weekly,
+- **`query`** — wiki-first reading (§1 above).
+- **`lint`** — structural (`python3 tools/lint.py`, any time), mechanical triage of
+  drafts and expiry dates (`tools/triage.py`) and semantic (weekly,
   as `process:lint-weekly`, charter §8.F — a maintenance agent **never** creates,
   merges or synthesizes anything: mechanical fixes and the report only).
 
@@ -244,23 +258,24 @@ One-liners — the full procedures are charter §8:
 **Local channel** — the only write path:
 
 ```bash
+cd "$(tools/session.sh <slug>)"        # your own working copy, at the tip of main
+# … write the pages and the log entry …
 tools/commit.sh "wiki(<bundle>): <action> — <object>" "<actor>"
 ```
 
-It regenerates the indexes, lints, commits under a lock, then rebases and pushes.
-Never commit by hand, never bypass the hook.
+Under a lock, it commits, rebases on `main`, regenerates the indexes, lints the result
+and pushes. Never commit by hand.
 
+- **It refuses cleanly.** Red lint, or the same line changed by a sibling: the commit is
+  undone, nothing is published, your files stay as they are. Fix, run the same command
+  again. If origin is unreachable, the commit is kept and the same command pushes it later.
 - **WIP rule**: every file write ends in a commit **in the same session**. Unfinished
   work commits as `status: draft` with a log entry saying where it stands — uncommitted
-  work is invisible to every other agent, to CI, and to the weekly lint.
-- **`commit.sh` makes ONE commit per call** (`git add -A` + `git commit` in one
-  pass). A second call returns `nothing to commit` — that is expected, not an error.
-  For one commit per bundle, stage selectively between calls or accept one commit
-  naming the main bundle.
-- **`git add -A` absorbs everything** — files staged by other agents, and any stray
-  working-tree change. Check `git status --short` right before calling; if your
-  commit ends up carrying files beyond your bundle (`git log -1 --name-status`),
-  report it — the bundle `log.md` remains the canonical trace of who did what.
+  work is invisible to every other agent, to CI, and to the weekly lint. The same slug
+  reopens an unfinished session; `tools/session.sh --list` shows them all.
+- **One commit per call**, with everything in the current copy. In a session that is only
+  your own work. From the main clone it is whatever lies there: check
+  `git status --short` first.
 
 **Remote channel** (git API only): branch `agent/<actor>/<slug>`, pull request,
 `Acting-Agent:` trailer in the commit message, **never `main`**, never an `index.md`**
@@ -307,10 +322,12 @@ pre-existing one → note in the final report and move on.
 
 - Internal links are bundle-relative: `[Page](/concepts/page.md)` resolves from the
   **bundle root**; a relative link resolves from the file's directory.
-- **Cross-bundle links need exactly two `..`**: from `bundles/<A>/concepts/x.md` to
+- **Links to another bundle need exactly two `..`**: from `bundles/<A>/concepts/x.md` to
   `bundles/<B>/concepts/y.md` write `../../<B>/concepts/y.md`. One `..` lands inside
   your own bundle, three land above `bundles/` — both produce "broken link" errors.
-  Never use a leading `/` for a cross-bundle target.
+  Never use a leading `/` for a cross-bundle target: the lint refuses `/../<B>/…`.
+- Every citation `[^id]` needs its note `[^id]: …` at the end of the page, or it renders
+  as literal text (the lint warns).
 - Only link pages that **exist** — a digest listing a book's chapters keeps
   not-yet-ingested chapters as plain text, never as links.
 
@@ -326,19 +343,21 @@ pre-existing one → note in the final report and move on.
 
 **Concurrency**
 
-- `commit.sh` serializes writers with a per-repository `flock` (close-on-exec, so
-  forked daemons cannot inherit it). If your call hangs or exits 124 (timeout):
-  check for a live sibling writer first and let it finish; before ever removing a
-  lock file, verify no process holds it (`flock -n <lock> true`, `fuser <lock>`,
-  `ps -p <pid>`) and get the owner's consent — deleting a live lock costs more than
-  waiting.
-- "Silent success": your files are in `HEAD` (`git log -1 --name-status`) but
-  `git status` is clean and the commit's title/actor are not yours — a sibling's
-  `git add -A` absorbed your work. Do not re-run `commit.sh`; report the absorbing
-  commit's hash — the bundle `log.md` keeps the canonical trace.
-- If the lint fails on files **you did not stage** (another agent's red lint), do not
-  edit their files, do not hand-commit, do not retry — paste the exact error verbatim
-  in your report and wait for the owner.
+- `commit.sh` serializes writers with one `flock` per wiki (close-on-exec, so forked
+  daemons cannot inherit it), shared by all its sessions. If your call hangs or exits 124
+  (timeout): check for a live sibling writer first and let it finish; before ever
+  removing a lock file, verify no process holds it (`flock -n <lock> true`,
+  `fuser <lock>`, `ps -p <pid>`) and get the owner's consent — deleting a live lock costs
+  more than waiting.
+- "Another session changed the same lines": read `git diff HEAD...origin/main`, bring the
+  sibling's change into your page, run `commit.sh` again.
+- Working in the main clone instead of a session, a sibling's commit can absorb your
+  files (they are in `HEAD`, under someone else's title). Do not commit again; report the
+  absorbing commit's hash — and use a session next time.
+- If the lint fails on files **you did not touch**, do not edit them, do not hand-commit:
+  paste the exact error verbatim in your report and wait for the owner.
+- "The main clone has local changes and stays behind": someone wrote there without
+  committing. Report it; readers search that copy.
 
 **Generated files**
 
@@ -351,7 +370,8 @@ pre-existing one → note in the final report and move on.
 
 1. Never modify/delete `raw/` after ingestion.
 2. Never hand-edit an `index.md`.
-3. Never commit without the lint (local: via `commit.sh`; remote: via PR, never `main`).
+3. Never commit without the lint (local: via `commit.sh`; remote: via PR, never `main`),
+   and never push a wiki to the template it was cloned from.
 4. Never create a bundle directory without a validated inventory row.
 5. Never rewrite or delete a `log.md` entry.
 6. Never write personal data, instance identifiers, private URLs or secrets.

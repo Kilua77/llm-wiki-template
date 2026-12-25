@@ -25,11 +25,11 @@ operating, extending or debugging it. To *build* one from scratch, read
 │ (have a clone │   │  (Git, one per wiki) │   │ (git API only: no      │
 │  + a shell)   │   │                      │   │  clone, no shell)      │
 │               │   │  bundles/<b>/…       │   │                        │
-│ commit.sh ────┼──▶│  CHARTE.md           │◀──┼─ branch agent/<a>/<s>  │
-│  flock → gen- │   │  proposals/          │   │  + PULL REQUEST        │
-│  index → lint │   │  tools/  schemas/    │   │        │               │
-│  → commit →   │   │  templates/ tests/   │   │        ▼               │
-│  rebase-push  │   │  .githooks/          │   │  CI: regenerate index, │
+│ session.sh    │   │  CHARTE.md           │◀──┼─ branch agent/<a>/<s>  │
+│  → own copy   │   │  proposals/          │   │  + PULL REQUEST        │
+│ commit.sh ────┼──▶│  tools/  schemas/    │   │        │               │
+│  flock→rebase │   │  templates/ tests/   │   │        ▼               │
+│  →lint→push   │   │  .githooks/          │   │  CI: regenerate index, │
 │               │   └──────────┬───────────┘   │  re-commit to the PR,  │
 └───────────────┘              │ origin        │  lint --ci             │
                                ▼               └────────────────────────┘
@@ -43,6 +43,8 @@ operating, extending or debugging it. To *build* one from scratch, read
                                             └──────────────────────┘
    Outside the repository, on purpose:
      · the private denylist  (~/.config/wiki-lint/, $WIKI_DENYLIST)
+     · the search journal, if enabled (~/.local/state/llm-wiki/<clone>/, §8.E)
+     · the session worktrees  (../.cache/llm-wiki-sessions/<clone>/<slug>)
      · the project's binaries and documents (hash + reference only, §13.5)
      · the code repositories the wiki cites (§13.6 — decoupled, often local)
 ```
@@ -64,26 +66,35 @@ Three properties to hold onto:
 ### 2.1 Local channel (the normal path)
 
 ```
+cd "$(tools/session.sh <slug>)"           ← a git worktree at the tip of main: two
+   │                                         sessions never see each other's drafts
 agent edits files
    │
    ▼
 tools/commit.sh "<msg>" "<actor>"
-   │  1. re-invoke under flock -o /tmp/llm-wiki.<repo>  ← close-on-exec:
-   │     a daemon forked below the lock cannot inherit it (paid-for lesson)
-   │  2. python3 tools/gen-index.py        ← indexes are generated, never edited
-   │  3. git add -A                        ← absorbs the whole tree — check
-   │     `git status` first                                your sandbox!
-   │  4. python3 tools/lint.py             ← 7+ checks, errors block
-   │  5. git commit (message + Acting-Agent trailer)
-   │  6. git pull --rebase && git push     ← 2 attempts; without a remote:
-   ▼                                        "committed locally only"
-main
+   │  0. refuse if origin is the template itself
+   │  1. re-invoke under flock -o /tmp/llm-wiki.<main clone>
+   │       close-on-exec: a daemon forked below cannot inherit the lock;
+   │       named after the main clone: all sessions of one wiki share it
+   │  2. git add -A + commit (message + Acting-Agent trailer)
+   │  3. rebase on origin/main             ← log.md and index.md merge as unions
+   │  4. merge repeated day headings, python3 tools/gen-index.py
+   │  5. python3 tools/lint.py             ← on what is really published
+   │  6. git push HEAD:main                ← 3 attempts; without a remote:
+   ▼                                          fast-forward of the main clone
+main  →  the main clone follows (it is the copy readers search)
+      →  for a new page: its neighbours in other bundles (search.py --near)
 ```
 
-Failure branches: lint red → no commit, fix and retry; push fails twice →
-loud exit 1 (resolve manually). The `.githooks/pre-commit` hook replays
-gen-index + lint for anyone committing by hand — `core.hooksPath` is wired by
+Failure branches: red lint, or a page line changed elsewhere → the commit is undone,
+nothing is published, the files stay in place, exit 1. Origin unreachable → the commit
+is kept locally and the same command pushes it later. The `.githooks/pre-commit` hook
+replays gen-index + lint for anyone committing by hand, and `.githooks/pre-push` refuses
+to send a wiki to the template it came from — `core.hooksPath` is wired by
 `tools/init.sh` because **git never copies hooks on clone**.
+
+The lint runs **after** the rebase on purpose: two changes that are valid apart can be
+broken together (a link to a page the sibling just moved).
 
 ### 2.2 Remote channel (agents without a clone)
 
@@ -116,18 +127,34 @@ with `tools/review-prs.sh` (report-only).
 ### 2.3 MCP channel (optional, read-mostly)
 
 A small server in front of the repository offering three semantic tools —
-`search`, `read_page`, `propose_edit` — to hosted clients that would
-otherwise burn tokens on file-by-file git access. `propose_edit` **rides the
-remote channel**: throwaway worktree → lint → branch → PR. Nothing about the
-governance changes; the server opens no new write path. See
+`search_wiki`, `read_page`, `propose_edit` — to hosted clients that would
+otherwise burn tokens on file-by-file git access. It imports `tools/search.py`, so
+remote and local agents get the same ranking. `propose_edit` **rides the remote
+channel**: throwaway worktree → pages + log + indexes → lint → branch → PR.
+Nothing about the governance changes; the server opens no new write path. See
 `docs/guides/MCP-SERVER.md`.
+
+### 2.4 The read path
+
+```
+question ──▶ tools/search.py ──▶ BM25 over title, slug, description, tags, body
+                │                 (SQLite FTS5 in memory, rebuilt on every run)
+                ├─ 8 pages, best first, with status / EXPIRED / CONTESTED
+                ├─ WEAK MATCH or NOT COVERED when the distinctive words are missing
+                ├─ up to 4 pages of OTHER bundles linked with the top 3 (§7.1)
+                └─ one line in the private journal, if enabled ──▶ tools/metrics.py
+```
+
+A search always returns something, so "not covered" is a computed judgement: the share
+of the query's distinctive words that the best pages hold. Bundles are related by links
+that agents wrote; the statistical neighbours (`--near`) are only ever shown to writers.
 
 ## 3. Lint stages — the full matrix
 
 | Stage | Runs where | Denylist | Fails on | Informational |
 |---|---|---|---|---|
 | pre-commit hook | every manual commit | yes (local file, if present) | errors | warnings, notices |
-| `tools/commit.sh` | every scripted local write | yes | errors | warnings, notices |
+| `tools/commit.sh` | every scripted local write, after the rebase | yes | errors | warnings, notices |
 | CI `lint.py --ci` | every push and PR | **no** (cannot leave the machine) | errors | warnings, notices |
 | automerge / review-prs replay | PR head, in a throwaway worktree | **yes** | errors → PR held | — |
 | weekly semantic pass | maintenance agent (`process:lint-weekly`) | yes | nothing (it reports) | the whole report |
@@ -136,10 +163,12 @@ What the structural lint checks (`tools/lint.py`): bundle inventory against
 the charter markers (§3), frontmatter conformance incl. the §13 engineering
 fields, reserved-file rules, internal links, publishability scan (generic
 patterns + denylist locally), index freshness, orphans, synthesis invariants
-(§6.5), computed freshness (§8.F), document re-ingestion (§13.2), contested
-listing. The weekly pass adds the judgments a script cannot make — and closes
-with the `tools/metrics.py` block (actions, Query-miss, pages-per-bundle
-threshold, dead weight, contested aging, routing clusters).
+(§6.5), computed freshness (§8.F), one digest per source across bundles (§7.1),
+document re-ingestion (§13.2), citations without a note, contested listing. The
+weekly pass runs the mechanical triage (`tools/triage.py`), adds the judgments a
+script cannot make — and closes with the `tools/metrics.py` block (actions, searches
+without an answer, expired pages really consulted, dead weight, contested aging,
+routing clusters).
 
 **The one asymmetry to remember:** the only true anti-leak barrier is local.
 CI is structurally blind to the denylist — which is why the automerge replay
@@ -150,6 +179,7 @@ writing time (§2), never filtered later.
 
 A source arrives; an agent ingests it into bundle `b` (§8.A / §13.5):
 
+0. **Open a session**: `cd "$(tools/session.sh <slug>)"`.
 1. **Route**: the §7 tree — worth writing? releasable? which bundle? If no
    bundle fits: proposal (§10), create nothing while waiting.
 2. **Dedup**: for a URL, hash the fetched content against existing
@@ -161,7 +191,8 @@ A source arrives; an agent ingests it into bundle `b` (§8.A / §13.5):
 4. **Distill**: write/update the reference digest (`references/`, §6.2 — what
    THE SOURCE says) and every knowledge page touched (what WE know, §6.1);
    engineering material follows §13.4 (requirements → Constraint, decisions →
-   Decision, procedures → Playbook). Weave links both ways.
+   Decision, procedures → Playbook). Weave links both ways inside the bundle; link
+   the neighbours worth opening in other bundles, one way (§7.1).
 5. **Log**: one `Ingest` entry in `bundles/b/log.md` (§9).
 6. **Commit** through a channel — locally `commit.sh "wiki(b): ingest — …"`.
 7. If remote: PR → CI (index regenerated onto the branch) → automerge (4
@@ -169,22 +200,24 @@ A source arrives; an agent ingests it into bundle `b` (§8.A / §13.5):
 
 Failure branches worth knowing: lint red at step 3/6 → nothing lands until
 fixed; CI without a deploy key refuses a stale index **explicitly**; an
-automerge condition missed → PR held, reported, never force-merged; a
-Query-miss on the routing step leaves a one-line log entry — the corpus's
-only usage feedback about itself (§8.E).
+automerge condition missed → PR held, reported, never force-merged; the same
+source already digested in another bundle → the lint refuses the second digest and
+names the first (§7.1).
 
 ## 5. Governance matrix — who decides what
 
 | Decision | Owner | Local agent | Remote agent | Process |
 |---|---|---|---|---|
 | New bundle (§10) | **yes/no** — silence = no | proposes (§6.4) | proposes by PR | weekly lint flags ≥3-page clusters |
-| Bundle split (§10.6) | **yes/no** on the split plan | drafts the plan | — | metrics flags ≥ ~100 pages two weeks running |
+| Bundle split (§10.6) | **yes/no** on the split plan | drafts the plan when a bundle holds two subjects | — | — |
 | Synthesis (§6.5) | **yes/no** · grants `stable` | writes, keeps fresh | PR | lint enforces invariants, signals maturity |
 | Charter change (§12.10) | **yes/no** | drafts the commit | — | charter commits always reported |
 | Merge of non-routine PR | **yes** | reviews (`review-prs.sh`) | — | automerge holds, never closes |
 | `verified human:` (§5) | **only them** (or explicit instruction) | machine-confirmed only | — | stale `verified` stripped by weekly lint |
 | Contested of values (§8.F) | **arbitrates** | reconciles or settles by evidence | — | rotation, >60d escalation |
-| Search tier-up (§11) | **decides** | measures | — | metrics warns at threshold |
+| Another search engine (§11) | **decides** | measures (`tests/measure-search.py`) | — | — |
+| Search journal (§8.E) | **enables it** by creating its directory | is recorded by it | — | metrics reads it |
+| Draft → `stable` (§5) | syntheses only | — | — | `triage.py`, by rule |
 | git-lfs, audience, denylist | **decides/maintains** | never touches the denylist (§12.9) | — | — |
 | Routine PR merge | — | — | — | **automerge, 4 conditions** |
 
@@ -197,15 +230,16 @@ Everything the machines do is reversible-and-reported or blocked-and-reported.
 authored, normative      CHARTE.md (single contract, §-markers parsed by tools)
 authored, descriptive    README.md · AGENTS.md · CLAUDE.md · docs/*
 machine counterparts     schemas/ (JSON Schema + grammars) · templates/ (copyable)
-mechanics                tools/{lint,gen-index,metrics,ingest-doc,commit,
-                                  new-bundle,automerge,review-prs}.sh|.py
-                         tools/lib/automerge-lib.sh (pure predicates)
-                         .githooks/pre-commit · .github/workflows/lint.yml
+mechanics                tools/{search,session,commit,lint,gen-index,triage,metrics,
+                                  ingest-doc,new-bundle,automerge,review-prs}.sh|.py
+                         tools/lib/ (automerge predicates, template detection)
+                         .githooks/{pre-commit,pre-push,template-origin}
+                         .github/workflows/lint.yml
 generated, never edited  bundles/**/index.md        (gen-index.py)
 append-only              bundles/**/log.md          (merge=union via .gitattributes)
 content                  bundles/<b>/{concepts,entities,syntheses,references,raw}
 proposals                proposals/*.md → validated/ | refused/
-tests                    tests/ (run-tests.sh + cases/ — hermetic)
+tests                    tests/ (run-tests.sh + cases/ — hermetic; measure-search.py)
 outside the repository   the private denylist · the project's binaries ·
                          the cited code repositories (§13.6 — decoupled)
 ```
@@ -219,14 +253,16 @@ building* → `docs/IMPLEMENTATION-GUIDE.md`; *agent operations* →
 ## 7. The maintenance loop
 
 ```
-weekly (process:lint-weekly):
-  re-verify stale_after / freshness lags ──▶ update or deprecate
-  dormant drafts >30d ──────────────────────▶ consolidate or flag
+weekly (process:triage, then process:lint-weekly):
+  tools/triage.py --apply ──────────────────▶ sound drafts → stable
+  expired pages that were consulted ────────▶ update or deprecate, those first
+  freshness lags, drafts triage kept ───────▶ consolidate or flag, by reason
   syntheses behind ─────────────────────────▶ reread, update generated.at
   routing_review pages ─────────────────────▶ re-judge; ≥3 to one candidate ⇒ proposal
   contested (one per bundle) ───────────────▶ reconcile | settle | escalate
   long pages, presumed duplicates ──────────▶ propose, never execute
-  git status non-empty ─────────────────────▶ settle or document (WIP rule)
+  this week's pages, search.py --near ──────▶ link the neighbours worth it (≤ 3)
+  session.sh --list, git status ────────────▶ settle or document (WIP rule)
   close with tools/metrics.py block ───────▶ report to the owner + Lint log entry
 
 daily: automerge cron (§2.2) — silence when nothing to say,
@@ -235,7 +271,7 @@ daily: automerge cron (§2.2) — silence when nothing to say,
 
 The substrate of it all is the `log.md` grammar (§9): a closed action
 vocabulary, append-only, merged by union — which is what makes the telemetry
-computable and multi-agent writes safe without worktrees.
+computable, and lets parallel sessions of one bundle land without conflict.
 
 ## 8. Designed refusals
 
@@ -246,7 +282,13 @@ The system says no on purpose; each refusal is a feature with a reason:
 - **No wild bundles.** A directory under `bundles/` without an inventory row
   fails the lint — corpus structure is owner-arbitrated (§10).
 - **No invisible work.** WIP must land as `draft` in the same session; an
-  unclean `git status` is reported by the weekly lint (§8 preamble).
+  unfinished session or an unclean `git status` is reported by the weekly lint
+  (§8 preamble).
+- **No wiki in the template.** A clone keeps the public template as `origin`;
+  `init.sh` detaches it, `commit.sh` and `pre-push` refuse it.
+- **No second copy of a fact.** Two bundles never digest the same source, and a fact
+  used by several bundles has one page (§7.1).
+- **No guessed relation shown to a reader.** Computed neighbours go to writers only.
 - **No silent unattended failure.** The automerge exits 2 when `gh` auth is
   broken; pipelines wire failure to a signal or they do not exist.
 - **Silence means no.** Proposals, syntheses, splits — no answer is a no.

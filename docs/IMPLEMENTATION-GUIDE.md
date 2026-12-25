@@ -21,10 +21,10 @@ Check (all must run):
 ```bash
 git --version && python3 --version && python3 -c "import yaml; print('pyyaml ok')"
 flock --version | head -1 && bash -c 'echo bash ok'
+python3 -c "import sqlite3; sqlite3.connect(':memory:').execute('create virtual table t using fts5(a)'); print('fts5 ok')"
 ```
 
-Optional but recommended: `rg` (ripgrep, search recipes §11), `gh` (forge
-integration, phase 3), `pandoc` + `pdftotext` (document ingestion §13.5),
+Git must be 2.31 or later. Optional but recommended: `gh` (forge integration, phase 3), `pandoc` + `pdftotext` (document ingestion §13.5),
 `python3 -c "import jsonschema"` (schema pre-flight). Missing pandoc or
 pdftotext is fine — `ingest-doc.sh --from-converted` is the documented
 fallback.
@@ -42,12 +42,13 @@ tools/init.sh                 # or: tools/init.sh --keep-example
 `init.sh` removes the demonstrative bundle and its inventory row (unless
 `--keep-example`), regenerates indexes, runs the lint with rollback on
 failure, wires `core.hooksPath=.githooks` (git never copies hooks on clone),
-deletes the template marker and makes the initial commit.
+detaches `origin` when it is the public template, deletes the template marker and makes the initial commit.
 
 **Exit criteria**:
 - `ls .wiki-template` → *No such file* (the clone is now a wiki)
 - `python3 tools/lint.py` → `lint: 0 error(s)`
 - `git config core.hooksPath` → `.githooks`
+- `git remote -v` → no `origin` pointing to the template (`template` is fetch-only)
 - `git log --oneline | head -1` → an initial commit exists
 - With `--keep-example`: `bundles/example/` still present, lint still clean
 
@@ -105,12 +106,16 @@ Then the mandatory **relocation sweep** (§10.5): review every
 traced operations or keep with an updated reason. Finish with
 `tools/commit.sh "wiki(<name>): creation — …" "human:owner"`.
 
+From then on, agents write in sessions: `cd "$(tools/session.sh <slug>)"`, edit,
+`tools/commit.sh`.
+
 **Exit criteria**:
 - the inventory row exists in CHARTE.md; the skeleton in place
 - the proposal archived under `proposals/validated/`
 - the sweep traced in the logs of **both** bundles (entries moved), or
   explicitly "nothing to relocate" in the commit message
-- lint clean; `tools/commit.sh` round-trip done
+- lint clean; one round-trip done from a session, and the page is visible in the main
+  clone afterwards
 
 ## Phase 5 — Agent on-ramps
 
@@ -118,20 +123,24 @@ Point every agent that will touch the wiki at `AGENTS.md` (the thin
 on-ramp → CHARTE.md → AGENT-PROTOCOL.md). For hosted agents without a
 clone, use the remote channel (phase 3) or the MCP layer (phase 7). From
 the first session, the wiki-first protocol applies (§8.E): questions are
-answered **citing wiki paths**, and failed searches leave a `Query-miss`.
+answered **citing wiki paths**. If the owner agrees, turn on the search journal
+(SETUP A7) before the agents start: it is how you will learn what they looked for.
 
 **Exit criteria**:
 - at least one agent has answered a question by citing wiki file paths
-- at least one `Query-miss` entry exists in some `log.md` (the corpus's
-  only usage feedback — its absence means nobody is querying wiki-first yet)
+- with the journal on, `search.jsonl` holds lines signed by each agent (its absence
+  means nobody is querying wiki-first yet)
+- after a few weeks, `tests/search-gold.json` holds real questions from that journal and
+  `python3 tests/measure-search.py` passes
 
 ## Phase 6 — Weekly loop
 
 Schedule (cron, systemd timer, whatever runs weekly as the maintenance
-agent): `python3 tools/metrics.py` + the semantic pass of §8.F, reported to
-the owner, logged as `Lint`. The metrics block is the automatable part; the
-judgments (stale re-verification, contested rotation, routing re-judgement)
-are the agent's.
+agent): `python3 tools/triage.py --apply`, `python3 tools/metrics.py` and the semantic
+pass of §8.F, reported to the owner, logged as `Lint`. The first two are the automatable
+part; the judgments (stale re-verification, contested rotation, routing re-judgement)
+are the agent's. The very first time, run the triage without `--apply` and show the owner
+what it would promote.
 
 **Exit criteria**:
 - one report delivered with a `## Metrics (…)` block
@@ -181,7 +190,8 @@ Already active by default. Install the ingestion dependencies
 | Create a bundle | `tools/new-bundle.sh` (after a yes) |
 | Grant `verified human:` | page frontmatter, on review |
 | Arbitrate a contested of values | weekly report escalation |
-| Decide the search tier-up (qmd) at ~100 pages | weekly metrics warning |
+| Allow the search journal | create its directory (SETUP A7) |
+| Decide on another search engine | only if `tests/measure-search.py` drops |
 | Allow git-lfs for a binary | case by case (§4) |
 | Declare the audience | charter header (`Audience:`) |
 | Forge setup: repo, deploy key, ruleset, App | SETUP B1–B4, B7 |
@@ -201,8 +211,14 @@ Already active by default. Install the ingestion dependencies
 - **A daemon forked under a file lock inherits it.** `commit.sh` re-invokes
   under `flock -o` (close-on-exec) so git's credential-cache daemon cannot
   hold the repository lock forever.
-- **`git add -A` absorbs everything.** Check `git status` before committing;
-  a stray sandbox file rides along silently.
+- **`git add -A` absorbs everything.** In a session it is only your work; from the main
+  clone, check `git status` before committing: a stray file rides along silently.
+- **`git commit -a` skips new files.** A tool that writes pages must `git add` them
+  explicitly, then compare what is staged with what it meant to send.
+- **A clone keeps the template as `origin`.** Skip `init.sh` and the first push goes to
+  the public template, if your account can write there. A force-push does not undo it.
+- **A lock named after the current directory protects nothing** once each session has a
+  directory of its own: name it after the main clone (`--git-common-dir`).
 - **Command substitution runs in a subshell.** Counters incremented inside
   `$(...)` do not survive (the harness numbers sandboxes with mktemp for
   exactly this reason).
