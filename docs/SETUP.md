@@ -50,8 +50,8 @@ B1. **[manual] Create the private repository and push**
 ```bash
 gh repo create <name> --private --source . --push     # or init.sh --github <owner>/<name>
 ```
-Keep the repository **private** — publishability of the *content* is a standing
-standard, but the decision to publish the repository is a separate, explicit one.
+Keep the repository **private** — *content* releasable to the declared audience is a
+standing standard, but the decision to publish the repository is a separate, explicit one.
 Check it before the first real page: `gh repo view --json visibility`. A commit pushed
 to a public repository stays downloadable by its hash **even after a force-push**; only
 deleting the repository, or a request to the forge's support, removes it.

@@ -39,7 +39,8 @@ deduplication, routing, commit. **Never drop the files into `raw/` directly.**
 
 The prompt is generic — replace the search-term list and the suggested-bundle scopes
 with your wiki's domains (the bundle inventory of your wiki is the authoritative
-list).
+list). In a private wiki, also replace `<public URL>` with
+`<URL its readers can open>`.
 
 ```markdown
 # Bulk knowledge export for a technical wiki

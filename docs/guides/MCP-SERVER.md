@@ -47,8 +47,9 @@ diff**: upstream, 4 real calls out of 9 were rejected for a malformed one. Serve
 1. throwaway worktree at `origin/main`, write the pages;
 2. set `generated` from the actor and the clock, write the `log.md` entry, run
    `gen-index.py` — the caller never sends a log or an index;
-3. run `lint.py` **before** anything leaves the machine, and return its errors. Not
-   `--ci`, which skips the denylist: after this step the text is on the forge. A
+3. run the lint **before** anything leaves the machine, and return its errors. Both
+   ways: `lint.py`, since `--ci` skips the denylist and the next steps put the text on the
+   forge; then `lint.py --ci`, which alone refuses a `bundles/_x` sandbox. A
    remote agent never sees a red pull request; it does read an error message;
 4. `git add` explicitly, then compare the staged files with the requested ones;
 5. commit, push `agent/<harness>/<slug>`, open the **pull request** — never `main`;

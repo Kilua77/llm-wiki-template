@@ -186,10 +186,11 @@ Every threshold, with where it lives:
   agent card at the top of the charter. The 2.0 additions were the declared audience
   (D14), the engineering profile §13 (D15–D19), bundle split, contested resolution,
   `metrics.py`, `ingest-doc.sh`, the test suite and the documentation set.
-- **Moving a wiki from 2.1 to 2.2**: copy `tools/` and `tests/`, port the charter (§2, §5,
-  §12) with `schemas/` and `templates/`. A public wiki has nothing else to do. One that
-  declared a narrower audience in its own words now writes `private (<those words>)`: the
-  lint refuses the old form.
+- **Moving a wiki from 2.1 to 2.2**: copy `tools/` and `tests/`, port the whole charter
+  diff (header, agent card, §2, §5, §6, §12, §13.2) with `AGENTS.md`,
+  `docs/AGENT-PROTOCOL.md`, `schemas/` and `templates/`. A public wiki has nothing
+  else to do. One that declared a narrower audience in its own words now writes
+  `private (<those words>)`: the lint refuses the old form.
 - **Moving a wiki from 2.0 to 2.1**, in this order: (1) check `git remote -v`: `origin`
   must not be the template; (2) copy `tools/`, `tests/`, `.githooks/`, `.gitattributes`
   and `.gitignore`, and the template's `bundles/example` to `tests/fixtures/example`;
