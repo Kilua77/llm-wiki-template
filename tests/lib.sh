@@ -59,6 +59,7 @@ p = sys.argv[1]
 row = "| `example` | The demonstration bundle | Any real knowledge | Demonstrative |\n"
 text = open(p, encoding="utf-8").read()
 text = re.sub(r"(<!-- inventory:start -->\n\|.*\n\|[-|]+\n)(?:\|.*\n)*", lambda m: m.group(1) + row, text)
+text = re.sub(r"^> Audience:.*$", "> Audience: public", text, flags=re.M)
 open(p, "w", encoding="utf-8").write(text)
 EOF
   echo "$sb"

@@ -12,7 +12,7 @@ Checks, in order:
   4. internal markdown links resolve
   5. publishability scan (generic secret/PII patterns; plus the private
      denylist at ~/.config/wiki-lint/denylist.txt, or $WIKI_DENYLIST,
-     unless --ci)
+     unless --ci), for the audience declared in the CHARTE.md header
   6. index freshness (delegates to gen-index --check)
   7. one digest per source across all bundles (CHARTE §7.1)
   8. document re-ingestion — two raws of one bundle never share a
@@ -96,6 +96,23 @@ def split_frontmatter(path: Path):
         err(f"{rel(path)}: unparsable YAML frontmatter ({e})")
         return None, text
     return (fm if isinstance(fm, dict) else None), text[end + 4 :]
+
+
+def declared_audience() -> str:
+    """CHARTE §2: `public` (default) or `private`, the first word of the header's
+    `> Audience:` line. Anything else is an error, checked as `public`."""
+    lines = re.findall(r"^> Audience:(.*)$", CHARTE.read_text(encoding="utf-8"), re.M)
+    if not lines:
+        return "public"
+    word = (lines[0].split() or [""])[0]
+    if len(lines) > 1 or word not in ("public", "private"):
+        err("CHARTE.md: the header needs one `> Audience:` line, starting with `public` or "
+            "`private`, e.g. `private (the product team)` (CHARTE §2)")
+        return "public"
+    if word == "private":
+        notices.append(f"audience {lines[0].split(' — ')[0].strip()}: Notion and Google "
+                       "Drive links and public IP addresses are not refused (CHARTE §2)")
+    return word
 
 
 def inventory_names() -> set[str]:
@@ -196,7 +213,7 @@ def check_engineering_fields(path: Path, fm: dict) -> None:
                 err(f"{rel(path)}: code_refs[{i}] must be a mapping (CHARTE §13.2)")
                 continue
             if not str(ref.get("repo") or "").strip():
-                err(f"{rel(path)}: code_refs[{i}] missing `repo` — public URL or bare slug (CHARTE §13.2)")
+                err(f"{rel(path)}: code_refs[{i}] missing `repo` — URL the audience can open, or bare slug (CHARTE §13.2)")
             if not SHA40_RE.fullmatch(str(ref.get("commit") or "")):
                 err(f"{rel(path)}: code_refs[{i}].commit must be a FULL 40-hex sha — never a branch (CHARTE §13.2)")
             rp = str(ref.get("path") or "")
@@ -245,7 +262,7 @@ def check_engineering_fields(path: Path, fm: dict) -> None:
             if not re.fullmatch(r"[0-9a-f]{64}", str(sf.get("sha256") or "")):
                 err(f"{rel(path)}: source_file.sha256 must be 64 hex chars (CHARTE §13.2)")
             if not str(sf.get("stored_at") or "").strip():
-                err(f"{rel(path)}: source_file missing `stored_at` — public URL or storage:<slug> (CHARTE §13.2)")
+                err(f"{rel(path)}: source_file missing `stored_at` — URL the audience can open, or storage:<slug> (CHARTE §13.2)")
             sb = sf.get("size_bytes")
             if sb is not None and not isinstance(sb, int):
                 err(f"{rel(path)}: source_file.size_bytes must be an integer (CHARTE §13.2)")
@@ -372,6 +389,9 @@ GENERIC_PATTERNS = [
     (re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"), "private key"),
     (re.compile(r"\b(?:AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{36}|github_pat_\w{20,}|sk-[A-Za-z0-9]{20,}|xox[baprs]-[A-Za-z0-9-]{10,})\b"), "API token"),
     (re.compile(r"(?i)\bbearer\s+[a-z0-9_\-.=]{25,}"), "bearer token"),
+]
+# Refused in a public wiki only, like public IP addresses (CHARTE §2).
+PUBLIC_ONLY_PATTERNS = [
     (re.compile(r"https?://(?:app\.notion\.com|www\.notion\.so|notion\.so|[\w-]+\.notion\.site)/\S+"), "private Notion URL"),
     (re.compile(r"https?://(?:drive|docs)\.google\.com/\S+"), "private Google Drive URL"),
 ]
@@ -407,6 +427,8 @@ def load_denylist() -> list[str]:
 
 def check_publishability():
     deny = load_denylist()
+    public = declared_audience() == "public"
+    patterns = GENERIC_PATTERNS + (PUBLIC_ONLY_PATTERNS if public else [])
     scopes = [d for d in (BUNDLES, PROPOSALS) if d.is_dir()]
     for scope in scopes:
         for f in sorted(scope.rglob("*")):
@@ -419,15 +441,15 @@ def check_publishability():
                 continue
             # Whole-file pass first: line numbers are only worth computing on a hit.
             low_text = text.lower()
-            if not (any(pat.search(text) for pat, _ in GENERIC_PATTERNS)
+            if not (any(pat.search(text) for pat, _ in patterns)
                     or IPV4.search(text) or any(term in low_text for term in deny)):
                 continue
             for n, line in enumerate(text.splitlines(), 1):
-                for pat, label in GENERIC_PATTERNS:
+                for pat, label in patterns:
                     if pat.search(line):
                         err(f"{rel(f)}:{n}: publishability — {label}")
                 for m in IPV4.finditer(line):
-                    if public_ip(m):
+                    if public and public_ip(m):
                         err(f"{rel(f)}:{n}: publishability — public IP address")
                 low = line.lower()
                 for term in deny:
@@ -710,7 +732,7 @@ def main() -> int:
     for e in errors:
         print(f"ERROR {e}")
     print(f"lint: {len(errors)} error(s), {len(warnings)} warning(s)"
-          + (" [ci mode]" if CI else ""))
+          + (" [ci mode: private denylist NOT checked]" if CI else ""))
     return 1 if errors else 0
 
 

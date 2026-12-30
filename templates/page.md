@@ -11,7 +11,7 @@ generated: { by: <agent>/<model>, at: <ISO-8601> }
 # applies_to:     [/bundle-relative/paths.md]                     → existence checked
 sources:
   - id: <stable-slug>
-    resource: <public URL>
+    resource: <URL the audience can open>
     title: <source title>
     author: <source author>
     last_modified: <YYYY-MM-DD>

@@ -7,7 +7,7 @@ status: stable
 content_sha256: <sha256 of the converted body, without the frontmatter>
 generated: { by: <agent>/<model>, at: <ISO-8601> }
 sources:
-  - { id: origin, resource: <public origin URL>, title: <original title> }
+  - { id: origin, resource: <origin URL the audience can open>, title: <original title> }
 ---
 [converted content, unretouched]
 
@@ -32,7 +32,7 @@ additionally carries the inseparable pair (required there, forbidden elsewhere):
 source_file:
   name: <basename of the original binary>
   sha256: <sha256 of the ORIGINAL binary — the document dedup key>
-  stored_at: <public URL of the original, or "storage:<slug>">
+  stored_at: <URL of the original that the audience can open, or "storage:<slug>">
 conversion:
   tool: "<converter and version, e.g. 'pdftotext 24.04.0 (poppler)'>"
   date: YYYY-MM-DD

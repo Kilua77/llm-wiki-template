@@ -134,7 +134,7 @@
         "stored_at": {
           "type": "string",
           "minLength": 1,
-          "description": "Public URL of the original, or a non-identifying storage slug like \"storage:project-docs\"."
+          "description": "URL of the original that the declared audience can open, or a non-identifying storage slug like \"storage:project-docs\"."
         },
         "size_bytes": {
           "type": "integer",
@@ -176,7 +176,7 @@
           "resource": {
             "type": "string",
             "pattern": "^(https?://|observation:)",
-            "description": "PUBLIC URL of the source — never a private URL (CHARTE §2). Direct observation without a public URL: \"observation:<YYYY-MM>\"."
+            "description": "URL of the source that the declared audience can open (CHARTE §2). Direct observation without such a URL: \"observation:<YYYY-MM>\"."
           },
           "title": { "type": "string" },
           "author": { "type": "string" },
@@ -220,7 +220,7 @@
         "repo": {
           "type": "string",
           "minLength": 1,
-          "description": "Public canonical URL, or a bare slug for a local repository without a forge (wiki and code repositories are decoupled, CHARTE §13.6)."
+          "description": "Canonical URL the declared audience can open, or a bare slug for a local repository without a forge (wiki and code repositories are decoupled, CHARTE §13.6)."
         },
         "commit": {
           "type": "string",

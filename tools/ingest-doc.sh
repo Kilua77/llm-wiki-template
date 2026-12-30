@@ -13,7 +13,7 @@
 # Options:
 #   --slug <s>            raw slug (default: slugified file basename)
 #   --title <t>           document title in the header (default: the slug)
-#   --stored-at <loc>     where the binary lives — public URL or storage:<slug>
+#   --stored-at <loc>     where the binary lives — URL the audience can open, or storage:<slug>
 #                         (default "storage:project-docs"; adjust it)
 #   --chapter-split       one raw per level-1 heading (also automatic above
 #                         CHAPTER_SPLIT_LINES)

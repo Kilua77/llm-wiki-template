@@ -19,8 +19,8 @@ frontmatter you are about to write:
    Python `jsonschema`). Dates arrive as ISO strings once serialized.
 3. Remember what the schema **cannot** check — each field's `description` says so:
    `verified` never at creation, `covers` forbidden outside syntheses, no synthesis ever
-   cited as a source, synthesis targets linked in the body, kebab-case tags, public URLs
-   only, a page carrying `code_refs` must carry `stale_after`, `source_file`/`conversion`
+   cited as a source, synthesis targets linked in the body, kebab-case tags, only URLs
+   the declared audience can open, a page carrying `code_refs` must carry `stale_after`, `source_file`/`conversion`
    reserved to document-ingested raws and always together, `applies_to` targets must
    exist, no two raws sharing one `source_file.sha256` under different dates, no two
    bundles holding a digest of the same source (§7.1). `tools/lint.py`

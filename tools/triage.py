@@ -5,8 +5,8 @@
     tools/triage.py --apply    # edit the frontmatter and write the log entries
 
 Two rules. The owner approved them once for the whole wiki; a script applies them:
-  1. a draft becomes `stable` when nothing in it calls for caution: a public
-     source, inline citations, no contradiction, no routing doubt, not a stub.
+  1. a draft becomes `stable` when nothing in it calls for caution: a source
+     URL, inline citations, no contradiction, no routing doubt, not a stub.
      An "Open questions" section does not hold a page back: saying what is not
      known is normal in a sound page. To keep a draft, set `contested` or leave a
      TODO in the body. Syntheses are excluded: only the owner promotes them.
@@ -36,7 +36,7 @@ def blockers(kind: str, fm: dict, body: str) -> list[str]:
     """Reasons that keep a draft a draft."""
     out = []
     if not any(str((s or {}).get("resource", "")).startswith("http") for s in fm.get("sources") or []):
-        out.append("no public source")
+        out.append("no source URL")
     if kind != "references" and "[^" not in body:
         out.append("no inline citation")
     if fm.get("contested"):

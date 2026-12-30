@@ -5,7 +5,7 @@
 > agent skills are only on-ramps that point here. Every convention change happens HERE
 > first, in a dedicated commit — never in local skills.
 >
-> Version: template 2.1, derived from Charte v2.3 (2026-12-25) and template 2.0 ·
+> Version: template 2.2, derived from Charte v2.3 (2026-12-25) and template 2.1 ·
 > Bundle format:
 > [OKF v0.2](https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/main/okf/SPEC.md) ·
 > Pattern: [LLM Wiki (Karpathy)](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f) ·
@@ -13,7 +13,7 @@
 >
 > Template lineage: this charter is an instance-neutral English derivation of a
 > production charter (v2.3). Upstream and template evolve separately — see
-> `docs/METHOD.md` §8 for how to carry a change across, and for what 2.1 changed.
+> `docs/METHOD.md` §8 for how to carry a change across, and for what each version changed.
 
 **AGENT CARD — enough to search and for everyday writing.** It summarizes the contract;
 when in doubt, the section it cites is authoritative. Read only the section you need, not
@@ -65,10 +65,10 @@ one (§8). Never `main`.
 | propose a bundle | §6.4, §10 |
 
 *Never.* Modify `raw/` or an `index.md` · rewrite a log entry · create a bundle or a
-synthesis without the owner's explicit "yes" (silence means no) · write a secret, a
-private name, a machine identifier or a private URL · set `verified` without a real
-verification · commit without `tools/commit.sh` · read or cite the denylist. Full list:
-§12.
+synthesis without the owner's explicit "yes" (silence means no) · write a secret or a
+private name, or a machine identifier or a URL that the declared audience may not see
+(§2) · set `verified` without a real verification · commit without `tools/commit.sh` ·
+read or cite the denylist. Full list: §12.
 
 ---
 
@@ -101,21 +101,28 @@ to the wiki's declared audience.** No restructuring should be necessary before r
 A true but non-anonymizable piece of information **does not go to the wiki**.
 
 **Declared audience.** "Releasable" means: sharable as-is, tomorrow, with the declared
-audience — the **public by default**. A professional deployment may declare a narrower
-audience in the charter header (e.g. `Audience: the company`); instance identifiers and
-internal URLs may then be judged against that audience instead of the public, at the
-owner's declaration. Two categories remain absolute regardless of audience: **secrets**
-and **personal data** never enter the wiki, in any form. The mechanics are unchanged —
-anonymize while writing, lint scan, private denylist (which then carries the
+audience. The owner declares it in one place, the `Audience:` line of the charter header,
+and the lint reads its first word:
+
+- `public`: anyone. The default, also when the line is missing;
+- `private`: a closed group, named after the word:
+  `Audience: private (the product team)`. Instance identifiers and internal URLs are then
+  judged against that group, and the lint stops refusing Notion and Google Drive links
+  and public IP addresses.
+
+Any other word is refused. Two categories remain absolute regardless of audience:
+**secrets** and **personal data** never enter the wiki, in any form. The mechanics are
+unchanged — anonymize while writing, lint scan, private denylist (which then carries the
 confidential motifs of the declared audience).
 
-Forbidden in every file of `bundles/` and `proposals/`:
+Forbidden in every file of `bundles/` and `proposals/` (*Instance identifiers* and
+*Private URLs*: unless the declared audience may see them):
 
 | Category | Forbidden examples | Releasable form |
 |---|---|---|
 | Identity of the owner and private third parties | first/last name, email, accounts, handles; names of contacts, recruiters | Impersonal writing ("the operator", passive voice, or nothing). *Public* authors of sources remain cited |
 | Instance identifiers | hostname, IP, non-standard port, `/home/<user>/…` paths, machine IDs, contracted provider | "a small VPS (2 vCPU, 8 GB RAM, no GPU)" — the transferable knowledge only |
-| Private URLs | Notion links, Google Drive, internal dashboards | Cite the original public source; failing that, `observation` (see §5, `sources`) |
+| Private URLs | Notion links, Google Drive, internal dashboards | Cite a source the audience can open; failing that, `observation` (see §5, `sources`) |
 | Private life | health, schedule, relationships, personal administrative situation | Nothing — private support |
 | Secrets | API keys, tokens, passwords, seeds | Nothing, never, in any form |
 
@@ -134,7 +141,8 @@ detail: do not write it, or ask the owner.
 **Enforcement**: the lint (§8, operation F) scans secrets and personal motifs. The private
 denylist lives **outside the repository** (`~/.config/wiki-lint/denylist.txt`, or whatever
 `$WIKI_DENYLIST` points to) — never copy it, cite it or commit it. CI only applies generic
-patterns; the denylist is the one check that structurally cannot leave the machine.
+patterns, and says so in its last line; the denylist is the one check that structurally
+cannot leave the machine. Several wikis on one machine: one list each (`docs/SETUP.md` B8).
 
 ## 3. Bundle inventory
 
@@ -191,7 +199,7 @@ schemas and templates change in the same commit.
 | `title` | Required here | Human-readable name of the subject |
 | `description` | Required here | **One sentence.** It is the index line: agents scan title+description before opening |
 | `tags` | Required here (≥1) | Kebab-case list: `[ai-llm, self-hosting]`. A new tag is allowed if no existing one fits; flag it in the commit message |
-| `status` | Required here | `draft` (medium confidence, incomplete, open contradiction) · `stable` · `deprecated` (kept for the record). `tools/triage.py` moves to `stable` every draft with a public source, citations, no contradiction (`contested`) and no `routing_review`. An *Open questions* section does not hold a page back: saying what is not known is normal in a sound page. To keep a draft, set `contested` or leave a `TODO` in the body |
+| `status` | Required here | `draft` (medium confidence, incomplete, open contradiction) · `stable` · `deprecated` (kept for the record). `tools/triage.py` moves to `stable` every draft with a source URL, citations, no contradiction (`contested`) and no `routing_review`. An *Open questions* section does not hold a page back: saying what is not known is normal in a sound page. To keep a draft, set `contested` or leave a `TODO` in the body |
 | `stale_after` | Required if the knowledge is dated | `YYYY-MM-DD`. Any page citing a version, a service state, a price, a dated figure MUST carry one; the others **carry none** (`tools/triage.py` removes it, except next to `code_refs`) |
 | `generated` | Required here | `{ by: <actor>, at: <ISO-8601> }` — `at` = last significant edit |
 | `verified` | Forbidden except after real verification | `{ by: <actor>, at: <date> }` (or a list). `human:` = human review, reserved for the owner or on their explicit instruction. An agent re-checking against an independent source puts its own actor (= the "machine-confirmed" tier). NEVER set `verified` when creating the page |
@@ -202,11 +210,11 @@ schemas and templates change in the same commit.
 | `applies_to` | Optional (recommended on Decision/Constraint) | List of bundle-relative paths to the system areas the knowledge is about — same path grammar as `covers`, but a plain link with **no** derivation coupling: only existence is checked. Not a duplicate of `covers`, not `affects` |
 | `source_file` | Required on a raw ingested from a **binary document**, forbidden elsewhere | `{name, sha256, stored_at, size_bytes?}` — the ORIGINAL binary's hash (the dedup key for documents) and its out-of-repo location. Always appears together with `conversion` (§13.2) |
 | `conversion` | Same rule as `source_file` — the pair is inseparable | `{tool, date}` — what converted the binary to markdown, and when. Records the conversion chain so a later re-ingestion can reproduce it |
-| `sources` | Required (≥1) | List: `{ id: <stable-slug>, resource: <PUBLIC URL>, title, author, last_modified }`. `resource` required per entry. Direct observation without a public URL: `{ id: observation, resource: "observation:<YYYY-MM>", title: "Direct observation" }` — never a private URL (§2) |
+| `sources` | Required (≥1) | List: `{ id: <stable-slug>, resource: <URL the declared audience can open>, title, author, last_modified }`. `resource` required per entry. Direct observation without such a URL: `{ id: observation, resource: "observation:<YYYY-MM>", title: "Direct observation" }` — never a URL that audience cannot open (§2) |
 
 Classic mistakes to avoid: frontmatter without its closing dashes; `stale_after` as a
-datetime (it is a date); `verified` set at creation; `sources` with a Notion URL; tags in
-Title Case.
+datetime (it is a date); `verified` set at creation; `sources` with a URL the
+audience cannot open; tags in Title Case.
 
 ## 6. Templates (copy as-is)
 
@@ -265,7 +273,7 @@ status: stable
 content_sha256: <sha256 of the converted body, without the frontmatter>
 generated: { by: <actor>, at: <ISO-8601> }
 sources:
-  - { id: origin, resource: <public origin URL>, title: <title> }
+  - { id: origin, resource: <origin URL the audience can open>, title: <title> }
 ---
 [converted content, unretouched]
 ```
@@ -284,7 +292,7 @@ every other type):
 source_file:
   name: <basename of the original binary>
   sha256: <sha256 of the ORIGINAL binary — the document dedup key>
-  stored_at: <public URL of the original, or "storage:<slug>">
+  stored_at: <URL of the original that the audience can open, or "storage:<slug>">
 conversion:
   tool: "<converter and version, e.g. 'pdftotext 24.04.0 (poppler)'>"
   date: YYYY-MM-DD
@@ -397,7 +405,7 @@ status: stable
 stale_after: YYYY-MM-DD          # REQUIRED — a Decision cites pinned code
 generated: { by: <actor>, at: <ISO-8601> }
 code_refs:                       # REQUIRED on a Decision (§13.2)
-  - repo: <public URL or bare local slug>
+  - repo: <URL the audience can open, or bare local slug>
     commit: <full 40-hex sha>
     path: <relative path, no leading slash>
     lines: 120-142               # optional
@@ -405,7 +413,7 @@ applies_to:                      # optional, recommended
   - /concepts/<related-area>.md
 sources:
   - id: <slug>
-    resource: <public URL or observation:YYYY-MM>
+    resource: <URL the audience can open, or observation:YYYY-MM>
     title: <source title>
 ---
 
@@ -437,12 +445,12 @@ generated: { by: <actor>, at: <ISO-8601> }
 applies_to:                      # optional, recommended
   - /concepts/<area>.md
 code_refs:                       # optional — where the invariant lives in code/tests
-  - repo: <public URL or bare local slug>
+  - repo: <URL the audience can open, or bare local slug>
     commit: <full 40-hex sha>
     path: <relative path>
 sources:
   - id: <slug>
-    resource: <public URL or observation:YYYY-MM>
+    resource: <URL the audience can open, or observation:YYYY-MM>
     title: <source title>
 ---
 
@@ -772,9 +780,8 @@ engine is only justified if this measure drops, on the owner's decision.
    template it was cloned from.
 4. Create a directory under `bundles/` without the validated inventory row (§10).
 5. Rewrite or delete an entry of `log.md`.
-6. Write personal data, an instance identifier, a private URL or a secret (§2) — the
-   wiki is deemed releasable to its declared audience, and secrets and personal data
-   are forbidden at any audience.
+6. Write personal data or a secret, at any audience; or an instance identifier or a URL
+   that the declared audience may not see (§2) — the wiki is deemed releasable to it.
 7. Set `verified` without real verification, or `human:` without the owner's explicit
    instruction.
 8. Write into the owner's private systems (second brain, memory, config) during a wiki
@@ -820,15 +827,15 @@ optional elsewhere):
 
 ```yaml
 code_refs:
-  - repo: https://github.com/<org>/<repo>   # public canonical URL, OR a bare slug
+  - repo: https://github.com/<org>/<repo>   # canonical URL, OR a bare slug
     commit: 4d1a0f2c9b8e7f6a5d4c3b2a1908171615141312   # FULL 40-hex sha — never a branch
     path: src/raft.go                       # POSIX-relative, no leading slash
     lines: 120-142                          # optional: "start-end" or "start"
     note: leader append loop                # optional, one clause
 ```
 
-Rules: `repo` is a public URL or a **bare slug** for a local repository without a
-forge (the wiki and the code repositories are deliberately decoupled — see §13.6);
+Rules: `repo` is a URL the audience can open, or a **bare slug** for a local repository
+without a forge (the wiki and the code repositories are deliberately decoupled — see §13.6);
 `commit` is always the full sha because abbreviations become ambiguous over time;
 a page carrying `code_refs` **must** carry `stale_after` — a pinned commit IS a
 version, there is no separate version field (§13.6). The lint checks the sha shape,
@@ -857,7 +864,7 @@ other type):
 source_file:
   name: system-spec-v3.docx        # basename of the original binary
   sha256: 8f3a9c…                  # sha256 of the ORIGINAL binary — dedup key
-  stored_at: "storage:project-docs"  # public URL, or a non-identifying storage slug
+  stored_at: "storage:project-docs"  # URL the audience can open, or a storage slug
   size_bytes: 348512               # optional
 conversion:
   tool: "pandoc 3.1"               # converter + version
