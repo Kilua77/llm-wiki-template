@@ -4,7 +4,8 @@
 # What it does, in order:
 #   1. preflight — git, python3 + PyYAML, flock, bash >= 4, clean tree, marker present
 #   2. asks for confirmation (unless --yes)
-#   3. removes the demonstrative `example` bundle and its inventory row
+#   3. writes the audience in the charter header (--audience; default: public), then
+#      removes the demonstrative `example` bundle and its inventory row
 #      (kept with --keep-example); it stays in tests/fixtures/, for the test suite
 #   4. regenerates indexes and runs the lint — must exit clean, else rollback
 #   5. wires the git hooks (git never copies hooks on clone — the classic miss),
@@ -23,13 +24,17 @@ MARKER="$HERE/.wiki-template"
 KEEP_EXAMPLE=0
 YES=0
 GITHUB=""
+AUDIENCE=""
 
 usage() {
   cat <<'USAGE'
-Usage: tools/init.sh [--keep-example] [--yes] [--github <owner>/<name>]
+Usage: tools/init.sh [--keep-example] [--yes] [--audience <audience>]
+                     [--github <owner>/<name>]
 
   --keep-example        keep the demonstrative bundles/example (format demo)
   --yes                 do not ask for confirmation
+  --audience "private (the product team)"
+                        who may read this wiki (CHARTE.md, section 2); default: public
   --github owner/name   create that private GitHub repository and push to it
                         (requires the gh CLI, authenticated)
 
@@ -42,6 +47,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --keep-example) KEEP_EXAMPLE=1 ;;
     --yes) YES=1 ;;
+    --audience) AUDIENCE="${2:?--audience requires a value: public, or private and who reads it}"; shift ;;
     --github) GITHUB="${2:?--github requires an <owner>/<name> argument}"; shift ;;
     -h|--help) usage; exit 0 ;;
     *) echo "init.sh: unknown argument: $1" >&2; usage >&2; exit 64 ;;
@@ -82,6 +88,7 @@ fi
 # --- 2. confirmation ----------------------------------------------------------
 if [ "$YES" != 1 ]; then
   echo "This will:"
+  [ -z "$AUDIENCE" ] || echo "  - declare the audience in CHARTE.md: $AUDIENCE"
   [ "$KEEP_EXAMPLE" = 1 ] || echo "  - remove bundles/example and its inventory row"
   echo "  - regenerate indexes and run the lint (must be clean)"
   echo "  - set core.hooksPath=.githooks"
@@ -106,7 +113,20 @@ rollback() {
   echo "init.sh: rolled back — the template is unchanged." >&2
 }
 
-# --- 3. remove the example bundle and its inventory row -----------------------
+# --- 3. declare the audience, remove the example bundle and its inventory row --
+# The lint (step 4) refuses an unknown audience, and everything is rolled back.
+if [ -n "$AUDIENCE" ]; then
+  python3 - "$AUDIENCE" <<'PY'
+import re, sys
+from pathlib import Path
+p = Path("CHARTE.md")
+text, n = re.subn(r"^> Audience: .*?(?= — |$)", lambda m: "> Audience: " + sys.argv[1],
+                  p.read_text(encoding="utf-8"), count=1, flags=re.M)
+if not n:
+    raise SystemExit("init.sh: no `> Audience:` line found in CHARTE.md — aborting")
+p.write_text(text, encoding="utf-8")
+PY
+fi
 if [ "$KEEP_EXAMPLE" != 1 ]; then
   rm -rf tests/fixtures/example && mkdir -p tests/fixtures
   mv bundles/example tests/fixtures/example
@@ -182,7 +202,8 @@ Behind the scenes, when you want depth:
      the repository:
        mkdir -p ~/.config/wiki-lint && ${EDITOR:-vi} ~/.config/wiki-lint/denylist.txt
      One lowercase term per line, # comments allowed. Never commit it.
-     (A different location can be exported as WIKI_DENYLIST.)
+     (Several wikis on this machine? One list each, through WIKI_DENYLIST:
+     docs/SETUP.md B8.)
   3. bash tests/run-tests.sh — prove the whole toolchain, any time
   4. docs/ARCHITECTURE.md — the assembled system in one picture
 NEXT

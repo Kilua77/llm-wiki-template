@@ -39,6 +39,17 @@ echo "$out" | grep -q "working tree not clean" && ok "…with the dedicated mess
 [ -f "$sb3/.wiki-template" ] && ok "nothing was touched (marker intact)" || fail "marker removed despite refusal"
 [ -d "$sb3/bundles/example" ] && ok "demo intact after refusal" || fail "demo removed despite refusal"
 
+# --audience: written in the charter header; an unknown one rolls everything back
+sb5=$(new_sandbox)
+sed -i 's/^> Audience:.*/> Audience: public (default) — see §2/' "$sb5/CHARTE.md"
+git_sandbox "$sb5"
+out=$(cd "$sb5" && bash tools/init.sh --yes --audience "the company" 2>&1)
+if [ $? -ne 0 ]; then ok "unknown audience refused"; else fail "unknown audience accepted"; fi
+[ -z "$(git -C "$sb5" status --porcelain)" ] && ok "…and rolled back" || fail "tree modified after the refusal"
+cmd_ok "init.sh --audience private succeeds" bash "$sb5/tools/init.sh" --yes --audience "private (the product team)"
+file_has "$sb5/CHARTE.md" "> Audience: private (the product team) — see §2" "audience written in the charter header"
+(cd "$sb5" && bash tests/run-tests.sh 06- >/dev/null 2>&1) && ok "the suite runs on a private wiki too" || fail "the suite is red on a private wiki"
+
 # missing marker → refusal
 sb4=$(new_sandbox)
 git_sandbox "$sb4"
