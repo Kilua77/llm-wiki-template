@@ -40,8 +40,9 @@ echo "$out" | grep -q "working tree not clean" && ok "…with the dedicated mess
 [ -d "$sb3/bundles/example" ] && ok "demo intact after refusal" || fail "demo removed despite refusal"
 
 # --audience: written in the charter header; an unknown one rolls everything back
+# (the line is put back first: the wiki that runs this suite may have none)
 sb5=$(new_sandbox)
-sed -i 's/^> Audience:.*/> Audience: public (default) — see §2/' "$sb5/CHARTE.md"
+sed -i -e '/^> Audience:/d' -e 's/^> Version:/> Audience: public (default) — see §2\n&/' "$sb5/CHARTE.md"
 git_sandbox "$sb5"
 out=$(cd "$sb5" && bash tools/init.sh --yes --audience "the company" 2>&1)
 if [ $? -ne 0 ]; then ok "unknown audience refused"; else fail "unknown audience accepted"; fi
