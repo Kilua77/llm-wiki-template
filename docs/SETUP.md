@@ -19,6 +19,9 @@ human with forge credentials.
    `template` and disables pushing to it, so that your wiki cannot be published there by
    accident. `git fetch template` still brings you later improvements.
    (`--keep-example` to keep the format demo; `--help` for all flags.)
+   A wiki for a closed group: add `--audience "private (the product team)"`. It fills the
+   `Audience:` line of the `CHARTE.md` header, which the lint reads (CHARTE §2); edit that
+   line to change it later.
 3. Verify the empty state:
    ```bash
    python3 tools/lint.py    # must exit clean
@@ -52,6 +55,12 @@ standard, but the decision to publish the repository is a separate, explicit one
 Check it before the first real page: `gh repo view --json visibility`. A commit pushed
 to a public repository stays downloadable by its hash **even after a force-push**; only
 deleting the repository, or a request to the forge's support, removes it.
+
+**No tool here makes that check for you**, even when the charter says `Audience: private`:
+a remote's URL does not tell whether the repository is public, only the forge knows.
+`commit.sh` and the `pre-push` hook refuse one remote only, the template. To open a
+private wiki to the public later, set `Audience: public`, fix what the lint refuses, and
+publish a fresh repository: the old history keeps what the pages used to say.
 
 B2. **[manual] Mark it as a template** (optional, if you did not start from the
 GitHub button): repository Settings → "Template repository". This lets other people
@@ -111,9 +120,19 @@ the repository **on purpose**: inside, it would itself leak at publication.
 mkdir -p ~/.config/wiki-lint && ${EDITOR:-vi} ~/.config/wiki-lint/denylist.txt
 # one lowercase term per line, # comments allowed; or export WIKI_DENYLIST=<path>
 ```
+**Several wikis on one machine** share that file by default, so a name banned from one is
+banned from all. Give each wiki its own list:
+```bash
+export WIKI_DENYLIST="$HOME/.config/wiki-lint/<wiki>.txt"    # absolute path
+```
+Set it everywhere this wiki's lint runs (shell, agents, cron, MCP server) and keep no
+`denylist.txt`: where the variable is forgotten, the lint then warns `denylist missing`
+instead of silently using the list of another wiki.
+
 Then prove the gate closes — create a scratch page containing a denylisted term plus
 the generic probes (an email, a `ghp_…` token shape, a private Notion URL, a public
-IP), run `python3 tools/lint.py`, and check that **each** produces its own error.
+IP), run `python3 tools/lint.py`, and check that **each** produces its own error (in a
+private wiki, the last two pass).
 Remove the scratch page. If the lint stays green with a planted marker, the gate is
 open — fix that before writing anything real.
 

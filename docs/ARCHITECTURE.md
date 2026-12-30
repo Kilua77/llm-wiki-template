@@ -155,15 +155,15 @@ that agents wrote; the statistical neighbours (`--near`) are only ever shown to 
 |---|---|---|---|---|
 | pre-commit hook | every manual commit | yes (local file, if present) | errors | warnings, notices |
 | `tools/commit.sh` | every scripted local write, after the rebase | yes | errors | warnings, notices |
-| CI `lint.py --ci` | every push and PR | **no** (cannot leave the machine) | errors | warnings, notices |
+| CI `lint.py --ci` | every push and PR | **no** (cannot leave the machine; the last line says so) | errors | warnings, notices |
 | automerge / review-prs replay | PR head, in a throwaway worktree | **yes** | errors → PR held | — |
 | weekly semantic pass | maintenance agent (`process:lint-weekly`) | yes | nothing (it reports) | the whole report |
 
 What the structural lint checks (`tools/lint.py`): bundle inventory against
 the charter markers (§3), frontmatter conformance incl. the §13 engineering
 fields, reserved-file rules, internal links, publishability scan (generic
-patterns + denylist locally), index freshness, orphans, synthesis invariants
-(§6.5), computed freshness (§8.F), one digest per source across bundles (§7.1),
+patterns for the declared audience + denylist locally), index freshness, orphans,
+synthesis invariants (§6.5), computed freshness (§8.F), one digest per source across bundles (§7.1),
 document re-ingestion (§13.2), citations without a note, contested listing. The
 weekly pass runs the mechanical triage (`tools/triage.py`), adds the judgments a
 script cannot make — and closes with the `tools/metrics.py` block (actions, searches

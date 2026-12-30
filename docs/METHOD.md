@@ -28,9 +28,10 @@ agents never write into the other two systems during a wiki operation.
 3. **Two write channels, one lint**: local agents write in an isolated session and
    publish through `tools/commit.sh` (lock → commit → rebase → regenerate indexes → lint
    → push); remote agents open pull requests and never touch `main`.
-4. **Everything is deemed publishable**: impersonal writing, public URLs only,
-   anonymization at writing time, enforced by a three-tier lint (local with a private
-   denylist / CI with generic patterns / weekly semantic pass).
+4. **Everything is deemed releasable to the declared audience**, the public by default:
+   impersonal writing, only URLs that audience can open, anonymization at writing time,
+   enforced by a three-tier lint (local with a private denylist / CI with generic patterns
+   / weekly semantic pass).
 5. **Provenance is triple-tracked**: frontmatter (`generated`, `verified`, `sources`)
    for business provenance, commit trailers (`Acting-Agent:`) for technical
    provenance, per-bundle `log.md` for the chronicle — all greppable, which is what
@@ -69,6 +70,7 @@ not on a whiteboard.
 | D24 | **Statistics propose to writers, only judged links reach readers** (2.1) — `--near` when writing, *Linked pages* when reading | Showing "the best page of every other bundle" to readers was tried and was mostly noise. A writer can judge a candidate, a reader pays for it |
 | D25 | **The search journal is private and opt-in** (2.1) — query text, 90 days, outside the repository | It shows what agents looked for and did not find, which a hand-written `Query-miss` rarely did. It also records what people ask, so the owner decides |
 | D26 | **A wiki is never pushed to its template** (2.1) — `init.sh` detaches it, `commit.sh` and `pre-push` refuse it | A clone keeps the public template as `origin`, and a force-push does not take back what was published |
+| D27 | **The audience is one word the lint reads** (2.2, completes D14) — `public` or `private`, then who reads it, in the charter header; any other word is refused; `private` lifts only the checks on Notion and Google Drive links and public IP addresses | Declared in prose only, no tool followed it and other files still said "public". Two words, because the lint has two behaviours. A typo must not relax a check. Whether a remote is public cannot be known offline, so no tool pretends to check it |
 
 Considered and set aside, so that nobody reopens them without a new fact: **vector
 search** and external engines (one more dependency, no measured need at this size);
@@ -166,7 +168,7 @@ Every threshold, with where it lives:
 | Document auto chapter-split | > 1500 lines | `CHAPTER_SPLIT_LINES` in `ingest-doc.sh` |
 | Durability test | true in 6 months | charter §7, step 1 |
 | Default language | English (per-topic exceptions) | charter §1 |
-| Declared audience | public | charter header, §2 |
+| Declared audience | public | charter header, §2; read by `lint.py` |
 | Denylist location | `~/.config/wiki-lint/denylist.txt` or `$WIKI_DENYLIST` | `lint.py` |
 
 ## 8. Evolving the charter — and porting upstream changes
@@ -175,13 +177,19 @@ Every threshold, with where it lives:
   always reported to the owner. When §5 (frontmatter) changes, `schemas/`,
   `templates/` and the lint's checks change **in the same commit** (the
   triple-lock rule — a schema that drifts from the lint is worse than none).
-- This template is version **2.1**, derived from production charter v2.3 and template
-  2.0. What 2.1 adds: the ranked search and its verdict (D7, D20), isolated sessions
+- This template is version **2.2**, derived from production charter v2.3 and template
+  2.1. What 2.2 adds: the declared audience, read by the lint and set by
+  `init.sh --audience` (D27).
+  What 2.1 added: the ranked search and its verdict (D7, D20), isolated sessions
   (D21), mechanical triage (D22), relations between bundles (D23, D24), the optional
   search journal (D25), the guard against publishing to the template (D26), and the
   agent card at the top of the charter. The 2.0 additions were the declared audience
   (D14), the engineering profile §13 (D15–D19), bundle split, contested resolution,
   `metrics.py`, `ingest-doc.sh`, the test suite and the documentation set.
+- **Moving a wiki from 2.1 to 2.2**: copy `tools/` and `tests/`, port the charter (§2, §5,
+  §12) with `schemas/` and `templates/`. A public wiki has nothing else to do. One that
+  declared a narrower audience in its own words now writes `private (<those words>)`: the
+  lint refuses the old form.
 - **Moving a wiki from 2.0 to 2.1**, in this order: (1) check `git remote -v`: `origin`
   must not be the template; (2) copy `tools/`, `tests/`, `.githooks/`, `.gitattributes`
   and `.gitignore`, and the template's `bundles/example` to `tests/fixtures/example`;

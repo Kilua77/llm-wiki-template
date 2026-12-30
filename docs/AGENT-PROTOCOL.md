@@ -74,7 +74,8 @@ Knowledge enters the wiki only if it is:
 1. **Durable** — still true in six months;
 2. **Reusable** — another conversation would benefit;
 3. **Non-trivial** — not findable in ten seconds;
-4. **Publishable or anonymizable** — the wiki is deemed public.
+4. **Releasable or anonymizable** — the wiki is deemed releasable to the audience
+   declared in the `CHARTE.md` header, the public by default (CHARTE §2).
 
 Otherwise route elsewhere: conversational memory (personal-contextual), the owner's
 action system (operational), or nothing (disposable).
@@ -134,15 +135,16 @@ arbitration.
 3. Copy a skeleton from `templates/`, fill it, and validate the frontmatter against
    `schemas/frontmatter-page.schema.json` if you can — the lint is the gate, the
    schema is the pre-flight.
-4. **Anonymize while writing** (§2): impersonal voice, public URLs only, direct
-   observation as `observation:<YYYY-MM>` when no public URL exists.
+4. **Anonymize while writing** (§2): impersonal voice, only URLs the declared
+   audience can open, direct observation as `observation:<YYYY-MM>` when there is none.
    - **Capture scrub** — capture pipelines often deliver "technical substance +
      personal relevance". Only the substance enters the wiki. Keep: public
      product/library/framework names, public dates and benchmarks, canonical public
      URLs, methods and patterns the source describes. Drop: the owner's tools and
      stacks, freelance missions, client and contact names, personal handles,
-     intentions ("to try on a project"). Quick test: *"if this paragraph were
-     published tomorrow as-is, would anyone regret it?"* — if yes, it does not go in.
+     intentions ("to try on a project"). Quick test: *"if the declared
+     audience read this paragraph tomorrow, would anyone regret it?"* — if yes, it does
+     not go in.
 5. `contested: true` (or a one-liner) when sources openly contradict on the core of
    the page; `stale_after` whenever a version, price, or dated figure is cited.
 6. **Relate it** (CHARTE §7.1). A fact useful to several bundles has one page, in the
@@ -374,7 +376,8 @@ pre-existing one → note in the final report and move on.
    and never push a wiki to the template it was cloned from.
 4. Never create a bundle directory without a validated inventory row.
 5. Never rewrite or delete a `log.md` entry.
-6. Never write personal data, instance identifiers, private URLs or secrets.
+6. Never write personal data or secrets, nor instance identifiers or URLs that the
+   declared audience may not see.
 7. Never set `verified` without real verification, or `human:` without the owner's
    instruction.
 8. Never write into the owner's private systems during a wiki operation — or copy

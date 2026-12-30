@@ -37,6 +37,7 @@ tools are absent — phases 3 and 8 adapt accordingly.
 ```bash
 git clone <this-template> my-wiki && cd my-wiki
 tools/init.sh                 # or: tools/init.sh --keep-example
+                              # closed group: --audience "private (the product team)"
 ```
 
 `init.sh` moves the demonstrative bundle to `tests/fixtures/`, where the test suite
@@ -70,7 +71,8 @@ bash tests/run-tests.sh 08-canary
 
 Or by hand (SETUP.md B8): plant a scratch page carrying one denylisted term
 plus the generic probes (an email, a token shape, a private-dashboard URL, a
-public IP); every probe must produce **its own error line**; delete the page.
+public IP); every probe must produce **its own error line** (in a private wiki, the last
+two pass: charter §2); delete the page.
 
 **Exit criteria**:
 - the canary case passes (or the manual recipe shows one error per probe)
@@ -193,9 +195,9 @@ Already active by default. Install the ingestion dependencies
 | Allow the search journal | create its directory (SETUP A7) |
 | Decide on another search engine | only if `tests/measure-search.py` drops |
 | Allow git-lfs for a binary | case by case (§4) |
-| Declare the audience | charter header (`Audience:`) |
+| Declare the audience | `tools/init.sh --audience`, later the charter header (`Audience:`) |
 | Forge setup: repo, deploy key, ruleset, App | SETUP B1–B4, B7 |
-| Maintain the private denylist | `~/.config/wiki-lint/denylist.txt` |
+| Maintain the private denylist | `~/.config/wiki-lint/denylist.txt`, one per wiki (SETUP B8) |
 | Read the weekly report and answer what needs answering | the weekly loop |
 
 ## Annex B — Implementer pitfalls (all paid for at least once)

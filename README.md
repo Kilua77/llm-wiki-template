@@ -9,7 +9,8 @@ contract, tooling, lint, CI, and the agent protocol.
 **Quickstart**: clone (or click *Use this template*) → `tools/init.sh` → point your
 agents at `AGENTS.md`. Full walkthrough: [docs/SETUP.md](docs/SETUP.md). `init.sh`
 detaches the clone from this public repository, so that your wiki is never pushed here:
-run it before writing anything.
+run it before writing anything. A wiki for a closed group rather than the public:
+`tools/init.sh --audience "private (the product team)"`.
 
 **Your first session**: point an agent at `AGENTS.md` and simply tell it what you
 want — a question answered, a page added, a Word/PDF spec ingested, your codebase

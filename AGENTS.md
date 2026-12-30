@@ -30,8 +30,9 @@ The five capital prohibitions (detail and nuance in the charter):
 2. `index.md` files are generated (`tools/gen-index.py`) — never edit them by hand.
 3. No new bundle without explicit owner validation (CHARTE §10). Silence means no.
 4. No writing into the owner's private systems during a wiki operation.
-5. Nothing personal, no instance identifiers, no private URLs, no secrets:
-   **all content is deemed public** (CHARTE §2).
+5. Nothing personal and no secrets, ever. No instance identifier or URL that the declared
+   audience may not see: **all content is deemed releasable to the audience declared in
+   the [CHARTE.md](CHARTE.md) header**, the public by default (CHARTE §2).
 
 Two write channels, one lint (CHARTE §8):
 
